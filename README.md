@@ -17,7 +17,9 @@ El mapa se divide en 864 parcelas y cada especie tiene una población en cada un
 | `src/mundo.js` | Relieve, placas, clima y ecosistemas |
 | `src/cataclismos.js` | Desastres y dones |
 | `src/catalogo.js` | Especies diseñadas y qué forma puede evolucionar a cuál |
-| `src/formas.js` | Dibujo de los 46 tipos de cuerpo |
+| `src/modelos3d.js`, `src/modelos/` | Seres modelados en Blender, teñidos con los colores de cada especie |
+| `src/relieve.js` | Terreno en WebGL: relieve, agua, bosques, dunas, nieve y lava |
+| `src/formas.js` | Dibujo sencillo de reserva de los 46 tipos de cuerpo |
 | `src/escena.js` | Mapa, individuos y efectos |
 | `src/paneles.js`, `src/app.js` | Interfaz |
 
@@ -28,6 +30,17 @@ npm install
 npm test
 npm run web   # dist/index.html, se abre en cualquier navegador
 npm run apk   # dist/vivarium-<versión>.apk (requisitos en android/compilar.sh)
+```
+
+### Modelos 3D
+
+Los cuerpos se construyen con código en `herramientas/blender/` (Blender 4.0, `apt-get install blender`). Solo hace falta repetirlo si cambias un cuerpo:
+
+```bash
+node herramientas/modelos.js                               # lista de modelos
+herramientas/blender/lanzar.sh /tmp/render                 # unos 25 minutos con 4 núcleos
+python3 herramientas/blender/empacar.py /tmp/render src/modelos
+blender -b --python herramientas/blender/paisaje.py -- /tmp/paisaje
 ```
 
 `android/vivarium.keystore` firma la APK para que las actualizaciones se instalen sobre la versión anterior. Su contraseña está en el script: sirve para uso personal. Para publicar en Google Play, crea una clave nueva y no la subas al repositorio.

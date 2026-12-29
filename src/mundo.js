@@ -21,6 +21,7 @@ export const BIOMAS = [
   { id: 'volcan', nombre: 'Tierra volcánica', agua: 0, prod: 0.16, quim: 0.7, color: [84, 58, 60] },
 ];
 export const IB = Object.fromEntries(BIOMAS.map((b, i) => [b.id, i]));
+const ARENA = [222, 200, 150];
 const YERMO = [[150, 118, 92], [176, 138, 104], [128, 104, 90]];
 const { abismo, fumarola, mar, costa, pantano, selva, bosque, pradera, desierto, tundra, montana, hielo, volcan } = IB;
 
@@ -136,6 +137,20 @@ export class Mundo {
       for (let y = 0; y < CEL; y += 2) for (let x = 0; x < CEL; x += 2) { const q = (Y + y) * MW + X + x; if (bio[q] === m) { s += tem[q]; n++; } } if (n) this.pTem[p] = s / n;
     }
     this.version++;
+  }
+
+  // Datos por celda para el terreno en WebGL: altura, plancton, color del suelo y pesos de bosque, arena, hielo y calor
+  campos(o, verde, plancton) {
+    const { alt, bio, rugoso } = this, nm = this.nivelMar, lim = (v, m) => (v < 0 ? 0 : v > m ? m : v);
+    for (let y = 0, i = 0, q = 0; y < MH; y++) {
+      const v = lim((y + 0.5) / CEL - 0.5, PH - 1.001), j = v | 0, g = v - j;
+      for (let x = 0; x < MW; x++, i++, q += 12) {
+        const u = (x + 0.5) / CEL - 0.5 + PW, ui = u | 0, f = u - ui, a = j * PW + (ui % PW), b2 = j * PW + ((ui + 1) % PW), W = (m) => (m[a] * (1 - f) + m[b2] * f) * (1 - g) + (m[a + PW] * (1 - f) + m[b2 + PW] * f) * g;
+        const b = bio[i], e = alt[i] - nm, C = BIOMAS[b].color, agua = e < 0; let vv = agua ? 0 : W(verde); const k = b === desierto ? 0.75 + 0.25 * vv : Math.min(1, vv * 1.25), Y = agua ? ARENA : YERMO[b === montana ? 2 : b === desierto ? 1 : 0], D = agua || b === hielo || b === volcan ? Y : C;
+        o[q] = lim((e + 1.2) / 2.8, 0.998); o[q + 1] = rugoso[i] * 255; o[q + 2] = lim(W(plancton), 1) * 255; o[q + 3] = Y[0] + (D[0] - Y[0]) * k; o[q + 4] = Y[1] + (D[1] - Y[1]) * k; o[q + 5] = Y[2] + (D[2] - Y[2]) * k;
+        o[q + 6] = b === pantano ? 255 : 0; o[q + 7] = b === selva ? 255 * k : b === bosque ? 205 * k : b === pantano ? 120 * k : b === pradera ? 45 * k : 0; o[q + 8] = b === desierto ? 255 : 0; o[q + 9] = b === hielo ? 255 : b === tundra ? 90 : 0; o[q + 10] = b === volcan || b === fumarola ? 255 : 0;
+      }
+    }
   }
 
   // Pinta el mapa en un arreglo RGBA de MW×MH. verde: cobertura vegetal por parcela (0..1)

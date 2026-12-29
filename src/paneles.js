@@ -1,5 +1,6 @@
 // Contenido de los paneles
-import { dibujar, mezcla } from './formas.js';
+import { mezcla } from './formas.js';
+import { retratar, CUADROS } from './modelos3d.js';
 import { BIOMAS, NP, PW } from './mundo.js';
 import { DISENADAS, GREMIO_NOMBRE, NIVELES, FORMA_NOMBRE } from './catalogo.js';
 import { CATACLISMOS } from './cataclismos.js';
@@ -15,7 +16,7 @@ export function talla(t) { // log10 de gramos → longitud aproximada y masa
   return m < 1 ? `${nf(m * 1000, m < 0.01 ? 1 : 0)} mg` : m < 1000 ? `${nf(m, m < 10 ? 1 : 0)} g` : m < 1e6 ? `${nf(m / 1000, m < 1e4 ? 1 : 0)} kg` : `${nf(m / 1e6, m < 1e7 ? 1 : 0)} toneladas`;
 }
 function poblacion(s) { const n = s.total * 10 ** (15.5 - (s.tam + 13) * 0.55); const e = [[1e18, 'trillones'], [1e12, 'billones'], [1e6, 'millones']].find(([v]) => n >= v); return e ? `${nf(n / e[0], n / e[0] < 10 ? 1 : 0)} ${e[1]}` : nf(Math.round(n / 100) * 100); }
-export function retrato(cv, s, px, t = 0.2) { const d = Math.min(3, devicePixelRatio || 1); cv.width = cv.height = px * d; const c = cv.getContext('2d'); c.translate(cv.width / 2, cv.height / 2); c.scale(cv.width / 2.45, cv.height / 2.45); dibujar(c, s.forma, s.look, t); }
+const retrato = (cv, s, px, t = 0.2) => retratar(cv, s, px, Math.floor(t * CUADROS) % CUADROS);
 const fondoDe = (s) => { let b = 0; for (let i = 0; i < 13; i++) if (s.afin[i] > s.afin[b]) b = i; const c = BIOMAS[b].color; return `rgb(${c.map((v) => Math.round(v * 0.62 + 40)).join()})`; };
 const tendencia = (s) => { const h = s.hist, a = h[Math.max(0, h.length - 6)]; if (!a || h.length < 3) return 0; const k = s.total / (a[1] || 1); return k > 1.12 ? 1 : k < 0.88 ? -1 : 0; };
 function chip(s, op) { const b = el(`<button class="chip${s.muere !== null ? ' x' : ''}"><canvas></canvas><span></span></button>`); b.lastChild.textContent = s.nombre + (s.muere !== null ? ' †' : ''); retrato(b.firstChild, s, 36); b.onclick = () => op.especie(s); return b; }

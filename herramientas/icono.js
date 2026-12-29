@@ -1,11 +1,13 @@
-// Dibuja el icono de la app con el mismo dibujante del juego
-import { createRequire } from 'node:module'; import { buildSync } from 'esbuild';
-const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright'), raiz = new URL('..', import.meta.url).pathname;
-const js = buildSync({ entryPoints: [raiz + 'src/formas.js'], bundle: true, write: false, format: 'iife', globalName: 'F' }).outputFiles[0].text, b = await chromium.launch(), p = await b.newPage();
-await p.setContent('<body style="margin:0;background:transparent"><canvas id=c></canvas>'); await p.addScriptTag({ content: js });
+// Dibuja el icono de la app con los modelos 3D del juego (antes: npm run web)
+import { createRequire } from 'node:module';
+const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright'), raiz = new URL('..', import.meta.url).pathname, b = await chromium.launch(), p = await b.newPage();
+await p.goto(`file://${raiz}dist/index.html`); await p.waitForFunction(() => window.__v?.cuadro);
 for (const [f, n, adap] of [['drawable/frente', 432, 1], ['mipmap-xxxhdpi/icono', 192, 0], ['mipmap-xhdpi/icono', 96, 0]]) {
-  await p.setViewportSize({ width: n, height: n });
-  await p.evaluate(([n, adap]) => { const e = document.getElementById('c'); e.style.display = 'block'; e.width = e.height = n; const x = e.getContext('2d'); x.scale(n / 100, n / 100); const R = adap ? 31 : 46; const g = x.createLinearGradient(0, 50 - R, 0, 50 + R); g.addColorStop(0, '#2f9aa6'); g.addColorStop(1, '#0f4358'); if (!adap) { x.fillStyle = '#0d2023'; x.beginPath(); x.arc(50, 50, 50, 0, 7); x.fill(); } x.fillStyle = g; x.beginPath(); x.arc(50, 50, R, 0, 7); x.fill(); x.save(); x.clip(); x.fillStyle = '#5d9a4a'; x.beginPath(); x.ellipse(50, 50 + R * 0.98, R * 1.1, R * 0.5, 0, 0, 7); x.fill(); const k = R / 46, pon = (f, X, Y, s, l) => { x.save(); x.translate(50 + X * k, 50 + Y * k); x.scale(s * k, s * k); F.dibujar(x, f, { patron: 'liso', adorno: 'ninguno', largo: .5, grosor: .5, cabeza: .6, patas: .5, cola: .5, ...l }, 0.1); x.restore(); }; pon('helecho', -26, 20, 18, { c1: '#c3e065', c2: '#4d8a3c', c3: '#fff' }); pon('volvox', 24, -22, 11, { c1: '#c3e065', c2: '#5fae6a', c3: '#ffd166' }); pon('anfibio', 5, 7, 31, { c1: '#ff7a55', c2: '#ffd9a0', c3: '#8a2f4a', patron: 'puntos', adorno: 'cresta', cola: .7 }); x.restore(); }, [n, adap]);
-  await p.screenshot({ path: `${raiz}android/app/res/${f}.png`, omitBackground: true });
+  const url = await p.evaluate(async ([n, adap]) => {
+    const e = document.createElement('canvas'); e.width = e.height = n; const x = e.getContext('2d'); x.scale(n / 100, n / 100); x.imageSmoothingQuality = 'high'; const R = adap ? 33 : 47, k = R / 47, g = x.createRadialGradient(42, 36, 4, 50, 50, R); g.addColorStop(0, '#56c3c4'); g.addColorStop(1, '#0f4358');
+    if (!adap) { x.fillStyle = '#0d2023'; x.beginPath(); x.arc(50, 50, 50, 0, 7); x.fill(); } x.fillStyle = g; x.beginPath(); x.arc(50, 50, R, 0, 7); x.fill(); x.clip(); x.fillStyle = '#4f8f3f'; x.beginPath(); x.ellipse(50, 50 + R, R * 1.15, R * 0.52, 0, 0, 7); x.fill();
+    const pon = async (forma, base, X, Y, l, c1, c2, c3, patron = 'liso') => { const s = { forma, base, look: { c1, c2, c3, patron, adorno: 'cresta', largo: 0.5, grosor: 0.6, cabeza: 0.8, patas: 0.6, cola: 0.5 } }; let im; for (let i = 0; i < 100 && !(im = __v.cuadro(s, 1)); i++) await new Promise((r) => setTimeout(r, 50)); x.drawImage(im, 50 + (X - l / 2) * k, 50 + (Y - l / 2) * k, l * k, l * k); };
+    await pon('helecho', -1, -27, 12, 56, '#7fc24a', '#3f7a35', '#d8e86a'); await pon('volvox', -1, 25, -23, 30, '#9fd86a', '#e6f3a0', '#4f9a4a'); await pon('anfibio', -1, 6, 7, 88, '#ff7a4a', '#ffd9a8', '#8a2f4a', 'puntos'); return e.toDataURL('image/png');
+  }, [n, adap]); (await import('node:fs')).writeFileSync(`${raiz}android/app/res/${f}.png`, Buffer.from(url.split(',')[1], 'base64'));
 }
 await b.close();

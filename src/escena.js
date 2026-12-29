@@ -1,6 +1,9 @@
 // El mapa vivo: cámara, terreno, individuos y efectos.
 import { MW, MH, PW, PH, NP, CEL, BIOMAS, IB } from './mundo.js';
-import { dibujar, FIJAS, mezcla } from './formas.js';
+import { FIJAS } from './formas.js';
+import { cuadro, preparado, CUADROS as FR, PROPS } from './modelos3d.js';
+import { Relieve } from './relieve.js';
+import { fbm } from './azar.js';
 import { REGLAS } from './catalogo.js';
 import { claseTam } from './vida.js';
 import { CATACLISMOS, envolvente } from './cataclismos.js';
@@ -8,32 +11,32 @@ import { CATACLISMOS, envolvente } from './cataclismos.js';
 const TAU = Math.PI * 2, mod = (a, n) => ((a % n) + n) % n, az = (a, b) => a + Math.random() * (b - a);
 const MICRO = new Set(['coco', 'bacilo', 'espiral', 'filamento', 'ameba', 'flagelado', 'ciliado', 'diatomea', 'volvox']);
 const lienzo = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+// Accidente de cada ecosistema: modelo, frecuencia, tamaño y humo
+const UTIL = { montana: ['monte1', 0.3, 12], volcan: ['volcan', 0.34, 9.5, 0.42], fumarola: ['fumarola', 0.4, 5, 0.3], hielo: ['iceberg', 0.22, 5], desierto: ['rocas', 0.13, 3.6], tundra: ['piedras', 0.16, 3.2], pantano: ['juncos', 0.42, 3.4] };
 const dx0 = (d) => mod(d + MW / 2, MW) - MW / 2;
-const FR = 8;
 
 class Sprites {
   constructor() { this.m = new Map(); this.n = 0; this.cupo = 0; }
-  // Devuelve el cuadro pedido; dibuja pocos por fotograma para no trabar
+  // Devuelve el cuadro pedido; tiñe pocos por fotograma para no trabar
   pide(s, f, px) {
-    const lado = px > 150 ? 256 : px > 74 ? 144 : 72; let e = this.m.get(s.id);
-    if (!e || e.lado < lado) { if (this.cupo <= 0 && e) return e.q.find(Boolean); e = { lado, q: new Array(FR), u: 0 }; this.m.set(s.id, e); }
-    e.u = performance.now(); if (e.q[f]) return e.q[f];
-    if (this.cupo <= 0) return e.q.find(Boolean); this.cupo--;
-    const c = lienzo(e.lado, e.lado), x = c.getContext('2d'); x.translate(e.lado / 2, e.lado / 2); x.scale(e.lado / 2.5, e.lado / 2.5); dibujar(x, s.forma, s.look, f / FR); e.q[f] = c;
-    if (++this.n > 700) { const v = [...this.m].sort((a, b) => a[1].u - b[1].u).slice(0, this.m.size >> 1); for (const [k, i] of v) { this.n -= i.q.filter(Boolean).length; this.m.delete(k); } }
-    return c;
+    const g = px > 118; let e = this.m.get(s.id); if (!e) { e = { q: new Array(FR), g }; this.m.set(s.id, e); }
+    if (g && !e.g && this.cupo > 0) { this.n -= e.q.filter(Boolean).length; e.a = e.q.find(Boolean); e.q = new Array(FR); e.g = true; }
+    e.u = performance.now(); if (e.q[f]) return e.q[f]; const nuevo = !e.a && !e.q.some(Boolean); if ((nuevo ? this.cupoN : this.cupo) > 0 && preparado(s)) { if (nuevo) this.cupoN--; else this.cupo--; const im = cuadro(s, f, e.g ? 1 : 0.5); if (im) { e.q[f] = im; if ((this.n += e.g ? 4 : 1) > 2600) this.#suelta(); return im; } }
+    for (let d = 1; d < FR; d++) { const q = e.q[(f - d + FR) % FR]; if (q) return q; } return e.a || null;
   }
+  #suelta() { const v = [...this.m].sort((a, b) => a[1].u - b[1].u).slice(0, this.m.size >> 1); for (const [k, i] of v) { this.n -= i.q.filter(Boolean).length * (i.g ? 4 : 1); this.m.delete(k); } }
 }
 
 export class Escena {
-  constructor(cv) {
+  constructor(cv, suelo) {
+    try { if (suelo && !/[?&]plano/.test(location.search)) this.rel = new Relieve(suelo); } catch (e) { console.warn('Terreno sencillo:', e.message); }
     this.cv = cv; this.c = cv.getContext('2d'); this.cam = { x: MW / 2, y: MH / 2, z: 6 }; this.dest = null;
     this.cru = lienzo(MW, MH); this.ter = lienzo(MW * 3, MH * 3); this.terAnt = lienzo(MW * 3, MH * 3); this.img = new ImageData(MW, MH); this.ver = -1; this.fundido = 1; this.tPinta = 0;
     this.sp = new Sprites(); this.ag = []; this.part = []; this.ondas = []; this.sel = null; this.sigue = null; this.capa = lienzo(PW, PH); this.tCapa = 0;
     this.sacude = 0; this.destello = null; this.tPob = 0; this.t = 0; this.rotulos = []; this.margen = { arriba: 0, abajo: 0, derecha: 0 };
     this.grano = this.#hacerGrano(); this.nubes = this.#hacerNubes(); this.deco = this.#hacerDeco(); this.medir();
   }
-  medir() { const d = Math.min(window.devicePixelRatio || 1, 2.5); this.d = d; this.w = this.cv.clientWidth; this.h = this.cv.clientHeight; this.cv.width = this.w * d; this.cv.height = this.h * d; this.zmin = this.h / MH; this.cam.z = Math.max(this.cam.z, this.zmin); this.#acotar(); }
+  medir() { const d = Math.min(window.devicePixelRatio || 1, 2.5); this.d = d; this.w = this.cv.clientWidth; this.h = this.cv.clientHeight; this.cv.width = this.w * d; this.cv.height = this.h * d; this.zmin = this.h / MH; this.cam.z = Math.max(this.cam.z, this.zmin); this.rel?.medir(this.w, this.h, d); this.#acotar(); }
   poner(vida, centrar) {
     this.v = vida; this.ver = -1; this.ag = []; this.part = []; this.ondas = []; this.sp = new Sprites(); this.sel = null; this.sigue = null; this.fundido = 1;
     if (centrar) { let b = 0, bp = 0; const m = vida.mundo; for (let p = 0; p < NP; p++) { const y = (p / PW) | 0, x = p % PW; if (y < 6 || y > 17) continue; let s = 0; for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) { const q = (y + j) * PW + mod(x + i, PW); if (m.pBio[q] === IB.costa || m.pBio[q] === IB.pantano) s += 2; if (m.pBio[q] === IB.fumarola) s++; } if (s > b) { b = s; bp = p; } } this.cam = { x: (bp % PW + 0.5) * CEL, y: ((bp / PW) | 0) * CEL + 4, z: Math.max(this.zmin * 1.75, 6) }; this.#acotar(); }
@@ -46,7 +49,13 @@ export class Escena {
   ir(x, y, z) { this.dest = { x, y, z: z || Math.max(this.cam.z, this.zmin * 2.4) }; }
 
   #hacerGrano() { const c = lienzo(256, 256), x = c.getContext('2d'), i = x.createImageData(256, 256); for (let k = 0; k < 65536; k++) { const v = Math.random(), q = k * 4; i.data[q] = i.data[q + 1] = i.data[q + 2] = v > 0.5 ? 255 : 0; i.data[q + 3] = Math.abs(v - 0.5) * 46; } x.putImageData(i, 0, 0); const d = lienzo(512, 512), y = d.getContext('2d'); y.imageSmoothingEnabled = true; y.drawImage(c, 0, 0, 512, 512); y.globalAlpha = 0.7; y.drawImage(c, 0, 0, 128, 128, 0, 0, 512, 512); return d; }
-  #hacerNubes() { return Array.from({ length: 9 }, () => { const w = 220, c = lienzo(w, 110), x = c.getContext('2d'); for (let i = 0; i < 15; i++) { const px = az(45, 175), py = az(42, 68), r = az(16, 38), g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, w, 110); } return { c, x: az(0, MW), y: az(8, MH - 8), v: az(0.5, 1.3), e: az(0.2, 0.36) }; }); }
+  #hacerNubes() {
+    return Array.from({ length: 11 }, (_, n) => {
+      const w = 256, h = 144, c = lienzo(w, h), so = lienzo(w, h), x = c.getContext('2d'), i = x.createImageData(w, h), j = x.createImageData(w, h), F = (a, b) => fbm(a / 46 + n * 9, b / 34, 300 + n, 5);
+      for (let y = 0, q = 0; y < h; y++) for (let k = 0; k < w; k++, q += 4) { const u = (k / w) * 2 - 1, v = (y / h) * 2 - 1, d = Math.max(0, 1 - Math.hypot(u, v * 1.05)), a = Math.max(0, Math.min(1, (F(k, y) - 0.62 + d * 0.62) * 3.4)) * Math.min(1, d * 5), l = Math.max(0, Math.min(1, 0.62 + (F(k, y) - F(k + 5, y + 6)) * 5)); i.data[q] = 205 + 50 * l; i.data[q + 1] = 216 + 39 * l; i.data[q + 2] = 232 + 23 * l; i.data[q + 3] = a * 235; j.data[q] = 6; j.data[q + 1] = 20; j.data[q + 2] = 34; j.data[q + 3] = a * 105; }
+      x.putImageData(i, 0, 0); so.getContext('2d').putImageData(j, 0, 0); return { c, so, x: az(0, MW), y: az(8, MH - 8), v: az(0.4, 1.1), e: az(0.2, 0.42) };
+    });
+  }
   // Pequeños trazos de cartografía para cada ecosistema
   #hacerDeco() {
     const T = (f) => { const c = lienzo(64, 64), x = c.getContext('2d'); x.translate(32, 32); x.lineWidth = 3; x.lineCap = 'round'; x.lineJoin = 'round'; f(x); return c; }, on = (col, y) => (x) => { x.strokeStyle = col; for (const q of y) { x.beginPath(); x.moveTo(-18 + q, q); x.quadraticCurveTo(-9 + q, q - 8, q, q); x.quadraticCurveTo(9 + q, q + 8, 18 + q, q); x.stroke(); } };
@@ -58,6 +67,7 @@ export class Escena {
   #terreno(ahora) {
     const v = this.v, m = v.mundo; if (this.ver === m.version && ahora - this.tPinta < 900) return; if (ahora - this.tPinta < 140) return;
     this.terAnt.getContext('2d').drawImage(this.ter, 0, 0); let ce = 0; for (const e of v.eventos) if (e.tipo === 'meteorito' || e.tipo === 'supervolcan') ce = Math.max(ce, envolvente((v.t - e.t) / e.dur) * e.fz);
+    this.ceniza = ce; if (this.rel && !this.rel.roto) { this.rel.datos(m, v.verde, v.plancton); this.ver = m.version; this.tPinta = ahora; return; }
     m.pintar(this.img.data, v.verde, v.plancton, ce); this.cru.getContext('2d').putImageData(this.img, 0, 0); const x = this.ter.getContext('2d'); x.imageSmoothingQuality = 'high'; x.filter = 'none'; x.drawImage(this.cru, 0, 0, MW * 3, MH * 3); x.filter = 'blur(1.5px)'; x.drawImage(this.cru, 0, 0, MW * 3, MH * 3); x.filter = 'none'; this.fundido = this.ver < 0 ? 1 : 0; this.ver = m.version; this.tPinta = ahora;
   }
 
@@ -115,26 +125,36 @@ export class Escena {
   }
 
   cuadro(ahora, dt) {
-    const { c, d, v } = this, k = this.cam; this.t += dt; this.#terreno(ahora); this.sp.cupo = 7;
+    const { c, d, v } = this, k = this.cam; this.t += dt; this.#terreno(ahora); this.sp.cupo = 3; this.sp.cupoN = 5;
     if (this.sigue) { if (this.sigue.muere || !this.ag.includes(this.sigue)) { const s = this.sigue.s; this.sigue = null; if (s.pop) this.seguir(s); } else { const q = Math.min(1, dt * 3); k.x += dx0(this.sigue.x - k.x) * q; k.y += (this.sigue.y + (this.margen.abajo / 2) / k.z - k.y) * q; if (this.dest) { k.z += (this.dest.z - k.z) * q; if (Math.abs(this.dest.z - k.z) < 0.1) this.dest = null; } this.#acotar(); } }
     else if (this.dest) { const q = Math.min(1, dt * 3.2), D = this.dest; k.z += (D.z - k.z) * q; k.x += dx0(D.x - k.x) * q; k.y += (D.y + (this.margen.abajo / 2) / k.z - k.y) * q; const an = k.y; this.#acotar(); if (Math.abs(D.z - k.z) < 0.05 && Math.abs(dx0(D.x - k.x)) < 0.1) this.dest = null; }
     if (ahora - this.tPob > 260) { this.tPob = ahora; this.#poblar(); } this.#vivir(dt);
     c.setTransform(d, 0, 0, d, 0, 0); let sx = 0, sy = 0; if (this.sacude > 0) { this.sacude -= dt; const f = Math.min(1, this.sacude) * 7; sx = az(-f, f); sy = az(-f, f); c.translate(sx, sy); }
     // Terreno (el mundo da la vuelta en horizontal)
     c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; const w = MW * k.z, h = MH * k.z, y0 = this.h / 2 - k.y * k.z; let x0 = this.w / 2 - k.x * k.z; while (x0 > 0) x0 -= w; this.fundido = Math.min(1, this.fundido + dt * 2.6);
-    for (let x = x0; x < this.w + 10; x += w) { if (this.fundido < 1) { c.drawImage(this.terAnt, x, y0, w + 1, h); c.globalAlpha = this.fundido; } c.drawImage(this.ter, x, y0, w + 1, h); c.globalAlpha = 1; }
-    const gs = Math.max(0.9, k.z / 9); c.save(); c.translate(mod(x0, 512 * gs) - 512 * gs, mod(y0, 512 * gs) - 512 * gs); c.scale(gs, gs); c.globalAlpha = 0.55; c.fillStyle = this.pat || (this.pat = c.createPattern(this.grano, 'repeat')); c.fillRect(0, 0, this.w / gs + 1100, this.h / gs + 1100); c.restore();
-    this.#adornar(); if (this.sel) this.#territorio(ahora);
+    const gl = this.rel && !this.rel.roto; if (gl) { this.cen = (this.cen || 0) + ((this.ceniza || 0) - (this.cen || 0)) * Math.min(1, dt * 2); this.rel.pintar(k, this.t, dt, this.cen, sx, sy); c.clearRect(-20, -20, this.w + 40, this.h + 40); } else for (let x = x0; x < this.w + 10; x += w) { if (this.fundido < 1) { c.drawImage(this.terAnt, x, y0, w + 1, h); c.globalAlpha = this.fundido; } c.drawImage(this.ter, x, y0, w + 1, h); c.globalAlpha = 1; }
+    const gs = Math.max(0.9, k.z / 9); if (!gl) { c.save(); c.translate(mod(x0, 512 * gs) - 512 * gs, mod(y0, 512 * gs) - 512 * gs); c.scale(gs, gs); c.globalAlpha = 0.55; c.fillStyle = this.pat || (this.pat = c.createPattern(this.grano, 'repeat')); c.fillRect(0, 0, this.w / gs + 1100, this.h / gs + 1100); c.restore(); }
+    this.#adornar(); this.#nublar(0, true); if (this.sel) this.#territorio(ahora);
     this.ag.sort((a, b) => a.y - b.y); const micro = [], rest = []; for (const a of this.ag) (MICRO.has(a.s.forma) ? micro : rest).push(a); for (const a of micro) this.#pinta(a); for (const a of rest) this.#pinta(a);
     this.#nublar(dt); this.#efectos(dt); this.#clima(); c.setTransform(d, 0, 0, d, 0, 0);
     if (this.destello) { const f = this.destello; f.t += dt; const a = Math.max(0, 1 - f.t / f.d) * f.m; c.fillStyle = `rgba(${f.c},${a})`; c.fillRect(0, 0, this.w, this.h); if (f.t > f.d) this.destello = null; }
   }
   #adornar() {
-    const { c } = this, k = this.cam; if (k.z < 5) return; const paso = 4, hw = this.w / 2 / k.z + 3, hh = this.h / 2 / k.z + 3, m = this.v.mundo, L = Math.min(30, 9 + k.z * 0.7), alfa = Math.min(1, (k.z - 5) / 4); c.globalAlpha = alfa * 0.85;
+    const { c } = this, k = this.cam; if (k.z < 5) return; if (this.rel && !this.rel.roto) return this.#paisaje(); const paso = 4, hw = this.w / 2 / k.z + 3, hh = this.h / 2 / k.z + 3, m = this.v.mundo, L = Math.min(30, 9 + k.z * 0.7), alfa = Math.min(1, (k.z - 5) / 4); c.globalAlpha = alfa * 0.85;
     const sal = k.z > 11 ? 1 : 2;
     for (let gy = Math.max(0, Math.floor((k.y - hh) / paso)); gy <= Math.min(MH / paso - 1, (k.y + hh) / paso); gy++) for (let gx = Math.floor((k.x - hw) / paso); gx <= (k.x + hw) / paso; gx++) {
       const wx = mod(gx, MW / paso), n = Math.sin(wx * 91.7 + gy * 47.3) * 9137.7, r = n - Math.floor(n); if (r > 0.55 / sal) continue; const x = wx * paso + r * 5 % paso, y = gy * paso + (r * 17) % paso, i = Math.min(MH - 1, y | 0) * MW + (x | 0), b = m.bio[i]; const id = BIOMAS[b].id;
       if (b >= 4 && b <= 8 && b !== IB.desierto && this.v.verde[this.v.parcela(x, y)] < 0.25) continue; if (b === IB.montana && (r > 0.2 || m.alt[i] < 0.8)) continue; const [px, py] = this.aPant(x, y), l = L * (id === 'montana' || id === 'volcan' ? 2.3 : 1) * (0.8 + r); c.drawImage(this.deco[id], px - l / 2, py - l / 2 + (b < 4 ? Math.sin(this.t * 0.9 + n) * 1.5 : 0), l, l);
+    } c.globalAlpha = 1;
+  }
+  // Picos, volcanes, chimeneas, icebergs y rocas modelados en Blender
+  #paisaje() {
+    const { c } = this, k = this.cam, m = this.v.mundo, paso = 5, NX = Math.floor(MW / paso), hw = this.w / 2 / k.z + 6, hh = this.h / 2 / k.z + 6, alfa = Math.min(1, (k.z - 5) / 2.5);
+    if (!this.props) { this.props = {}; for (const n in PROPS) { const i = new Image(); i.src = PROPS[n]; this.props[n] = i; } }
+    for (let gy = Math.max(0, Math.floor((k.y - hh) / paso)); gy <= Math.min(MH / paso - 1, (k.y + hh) / paso); gy++) for (let gx = Math.floor((k.x - hw) / paso); gx <= (k.x + hw) / paso; gx++) {
+      const wx = mod(gx, NX), n = Math.sin(wx * 91.7 + gy * 47.3) * 9137.7, r = n - Math.floor(n), r2 = (r * 37.7) % 1, x = (wx + r2) * paso, y = (gy + (r * 91.3) % 1) * paso, i = Math.min(MH - 1, y | 0) * MW + Math.min(MW - 1, x | 0), U = UTIL[BIOMAS[m.bio[i]].id]; if (!U || r > U[1]) continue; const e = m.alt[i] - m.nivelMar; if (U[0] === 'monte1' && e < 0.8) continue; if (U[0] === 'iceberg' && e > -0.06) continue;
+      const im = this.props[U[0] === 'monte1' && r2 > 0.5 ? 'monte2' : U[0]]; if (!im.width) continue; const [px, py] = this.aPant(x, y), l = U[2] * k.z ** 0.8 * (0.75 + r2 * 0.5); if (px < -l || px > this.w + l) continue; c.globalAlpha = alfa; c.save(); c.translate(px, py); if ((r * 13) % 1 > 0.5 && U[0] !== 'volcan') c.scale(-1, 1); c.drawImage(im, -l / 2, -l * 0.72 + (U[0] === 'iceberg' ? Math.sin(this.t * 0.8 + n) * 1.2 : 0), l, l); c.restore();
+      if (U[3]) for (let j = 0; j < 5; j++) { const q = (this.t * 0.16 + j / 5 + r) % 1, s = Math.sin(q * 5 + n); c.globalAlpha = alfa * U[3] * Math.sin(q * Math.PI); c.fillStyle = U[0] === 'volcan' ? '#6e6466' : '#cfd8d2'; c.beginPath(); c.arc(px + s * l * 0.05 + q * l * 0.12, py - l * (0.42 + q * 0.6), l * (0.04 + q * 0.1), 0, TAU); c.fill(); }
     } c.globalAlpha = 1;
   }
   #territorio(ahora) { const { c } = this, s = this.sel; if (!s.pop) return; if (ahora - this.tCapa > 500) { this.tCapa = ahora; const x = this.capa.getContext('2d'), i = x.createImageData(PW, PH); for (let p = 0; p < NP; p++) { const hay = s.pop[p] > 0; i.data[p * 4] = hay ? 228 : 8; i.data[p * 4 + 1] = hay ? 250 : 20; i.data[p * 4 + 2] = hay ? 130 : 26; i.data[p * 4 + 3] = hay ? 60 + Math.min(70, s.pop[p] * 700) : 150; } x.putImageData(i, 0, 0); } const k = this.cam, w = MW * k.z; let x0 = this.w / 2 - k.x * k.z; while (x0 > 0) x0 -= w; c.globalAlpha = 0.75 + 0.25 * Math.sin(this.t * 2.4); for (let x = x0; x < this.w; x += w) c.drawImage(this.capa, x, this.h / 2 - k.y * k.z, w, MH * k.z); c.globalAlpha = 1; }
@@ -145,7 +165,7 @@ export class Escena {
     c.globalAlpha = a.op * (agua === 1 && !mic && s.nivel > 2 ? 0.94 : 1); c.save(); c.translate(x, y + (vuela ? Math.sin(this.t * 2 + a.vida) * 3 - r * 0.4 : 0)); const est = a.parte ? 1 + Math.sin(a.parte * Math.PI) * 0.3 : a.come ? 1 + Math.sin(a.come * 16) * 0.06 : 1; if (mic) c.rotate(a.a + (a.mira < 0 ? 0 : 0)); else if (!a.fija) c.scale(a.mira || 0.01, 1); c.scale(est, 2 - est); c.drawImage(im, -r * 1.25, -r * 1.25, r * 2.5, r * 2.5); c.restore(); c.globalAlpha = 1;
     if (a === this.marca) { c.strokeStyle = '#e8ff9a'; c.lineWidth = 2; c.setLineDash([6, 5]); c.lineDashOffset = -this.t * 12; c.beginPath(); c.arc(x, y, r * 1.35, 0, TAU); c.stroke(); c.setLineDash([]); }
   }
-  #nublar(dt) { const { c } = this, k = this.cam, a = Math.max(0, 1 - (k.z / this.zmin - 1) / 3.2); for (const n of this.nubes) { n.x = mod(n.x + n.v * dt, MW); if (a <= 0) continue; const [x, y] = this.aPant(n.x, n.y), w = 220 * n.e * k.z * 0.75, h = w / 2; if (x < -w || x > this.w + w) continue; c.globalAlpha = 0.62 * a; c.drawImage(n.c, x - w / 2, y - h / 2, w, h); } c.globalAlpha = 1; }
+  #nublar(dt, sombra) { const { c } = this, k = this.cam, a = Math.max(0, 1 - (k.z / this.zmin - 1) / 3.2); for (const n of this.nubes) { if (!sombra) n.x = mod(n.x + n.v * dt, MW); if (a <= 0) continue; const [x, y] = this.aPant(n.x, n.y), w = 220 * n.e * k.z * 0.85, h = w * 0.56, o = sombra ? k.z * 3.2 : 0; if (x < -w || x > this.w + w) continue; c.globalAlpha = 0.85 * a; c.drawImage(sombra ? n.so : n.c, x - w / 2 + o, y - h / 2 + o * 1.3, w, h); } c.globalAlpha = 1; }
   #efectos(dt) {
     const { c } = this;
     if (this.bola) { const b = this.bola; b.t += dt; const [x, y] = this.aPant(b.x, b.y), q = Math.min(1, b.t / 1.1), e = 1 - q; const px = x + e * this.w * 0.8, py = y - e * this.h * 0.8, R = 10 + q * 12; const g = c.createLinearGradient(px, py, px + 150, py - 150); g.addColorStop(0, 'rgba(255,190,90,.95)'); g.addColorStop(1, 'rgba(255,80,30,0)'); c.strokeStyle = g; c.lineWidth = R * 1.5; c.lineCap = 'round'; c.beginPath(); c.moveTo(px, py); c.lineTo(px + 150, py - 150); c.stroke(); c.fillStyle = '#fff3c9'; c.beginPath(); c.arc(px, py, R, 0, TAU); c.fill(); if (q >= 1) { this.bola = null; this.sacude = 1.8; this.destello = { c: '255,240,205', t: 0, d: 1.5, m: 1 }; for (let i = 0; i < 3; i++) this.ondas.push({ x: b.x, y: b.y, t: -i * 0.25, c: '#ffb066', r: 90, d: 2.6 }); for (let i = 0; i < 90; i++) this.part.push({ x: b.x, y: b.y, vx: az(-11, 11), vy: az(-11, 5), g: 4, t: 0, d: az(0.7, 2), c: Math.random() < 0.5 ? '#ff9a4a' : '#5b4038', r: az(2, 8) }); } }

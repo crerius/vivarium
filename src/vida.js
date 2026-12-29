@@ -16,6 +16,8 @@ export const claseTam = (t) => (t < -4 ? 0 : t < 1 ? 1 : t < 4.5 ? 2 : 3);
 const ACUA = new Set(['abismo', 'fumarola', 'mar', 'costa', 'pantano', 'hielo'].map((b) => IB[b]));
 const TERR = new Set(['costa', 'pantano', 'selva', 'bosque', 'pradera', 'desierto', 'tundra', 'montana', 'hielo', 'volcan'].map((b) => IB[b]));
 const permite = (forma, b) => { const m = REGLAS[forma].med; return m === 'X' || (m === 'L' ? TERR.has(b) : m === 'A' ? ACUA.has(b) && b !== IB.hielo : TERR.has(b) && b !== IB.costa) || (m === 'T' && b === IB.costa && forma === 'palmera'); };
+// Ecosistemas parecidos: quien vive en uno conserva algo de aptitud para el otro
+const AFINES = Object.entries({ abismo: 'mar fumarola', fumarola: 'abismo volcan', mar: 'costa abismo', costa: 'mar pantano', pantano: 'costa selva bosque', selva: 'bosque pantano', bosque: 'selva pradera tundra', pradera: 'bosque desierto tundra', desierto: 'pradera volcan montana', tundra: 'hielo montana bosque', montana: 'tundra bosque desierto', hielo: 'tundra montana', volcan: 'desierto montana' }).map(([, v]) => v.split(' ').map((b) => IB[b]));
 const vecinos = Array.from({ length: NP }, (_, p) => { const x = p % PW, y = (p / PW) | 0, v = [y * PW + ((x + 1) % PW), y * PW + ((x + PW - 1) % PW)]; if (y) v.push(p - PW); if (y < PH - 1) v.push(p + PW); return v; });
 
 const EPI = { abismo: ['abyssalis', 'profundus', 'nocturnus'], fumarola: ['thermophilus', 'sulfureus', 'vulcani'], mar: ['pelagicus', 'oceanicus', 'undarum'], costa: ['litoralis', 'marginatus', 'arenarius'], pantano: ['palustris', 'limosus', 'uliginosus'], selva: ['silvestris', 'umbrosus', 'tropicus'], bosque: ['nemoralis', 'boscanus', 'frondosus'], pradera: ['campestris', 'pratensis', 'vagans'], desierto: ['deserti', 'aridus', 'solaris'], tundra: ['borealis', 'glacialis', 'brumalis'], montana: ['montanus', 'alpinus', 'rupestris'], hielo: ['nivalis', 'gelidus', 'polaris'], volcan: ['igneus', 'cinereus', 'volcanicus'] };
@@ -148,7 +150,7 @@ export class Vida {
   // Radiación adaptativa: un nicho vacío atrae a algún linaje cercano
   #radiar() {
     const r = this.r, m = this.mundo; let mejor = 0, p = -1, n = 0;
-    for (let i = 0; i < 26; i++) { const q = r.ent(NP), j = q * 28; for (const k of [1, 2, 3, 9, 10, 13, 14, 15, 17, 18, 19, 21, 22, 23, 25, 26, 27]) { const v = (this.K[j + k] / (k < 4 ? 9 : 1)) * r.entre(0.3, 1); if (this.sw[j + k] < 0.004 && v > mejor) { mejor = v; p = q; n = k; } } }
+    for (let i = 0; i < 40; i++) { const q = r.ent(NP), j = q * 28, solo = this.densidad[q] < 0.02 ? 4 : BIOMAS[m.pBio[q]].agua < 1 || m.pBio[q] === IB.costa ? 1.6 : 1; for (const k of [1, 2, 3, 9, 10, 13, 14, 15, 17, 18, 19, 21, 22, 23, 25, 26, 27]) { const v = (this.K[j + k] / (k < 4 ? (solo > 3 ? 1 : 9) : 1)) * solo * r.entre(0.3, 1); if (this.sw[j + k] < 0.004 && v > mejor) { mejor = v; p = q; n = k; } } }
     if (p < 0 || mejor < 6e-4) return;
     const g = n >> 2, cl = n & 3, b = m.pBio[p], px = p % PW, py = (p / PW) | 0, rt = [[-13, -4.05], [-4, 0.95], [1, 4.45], [4.5, 8.3]][cl], sirve = (f) => { const R = REGLAS[f]; return this.ox >= REQ[R.niv] && permite(f, b) && R.g.includes(g) && R.tam[0] < rt[1] && R.tam[1] > rt[0]; };
     const cand = [];
@@ -234,7 +236,7 @@ export class Vida {
         let hay = pop[p] > 0; if (!hay) { const v = vecinos[p]; for (let q = 0; q < v.length; q++) if (pop[v[q]] > 0.0005) { hay = true; break; } }
         if (!hay) { W[o + p] = 0; continue; }
         const af = fb[m.pBio[p]]; let f = 0; if (af > 0) { const d = (m.pTem[p] - s.temp) * it, e = d * d * 128; if (e < 1024) f = af * EXPT[e | 0]; }
-        const u = f * co, w = f > 0.05 ? u * u * u * u * u : 0; Fi[o + p] = f; W[o + p] = w; sw[p * 28 + k] += w;
+        const u = f * co, w = f > 0.03 ? u * u * u * u * u : 0; Fi[o + p] = f; W[o + p] = w; sw[p * 28 + k] += w;
       }
     }
     const años = dt * 1e6, umbral = 0.07 + 0.13 * (n / MAXV) ** 2;
@@ -245,7 +247,7 @@ export class Vida {
       const disp = 1 - Math.exp(-años / (3000 / (0.25 + s.vel))); let T = 0, cel = 0, st = 0, kk = 0, ff = 0, sh = 0; const bw = new Float32Array(13);
       for (let p = 0; p < NP; p++) {
         const w = W[o + p]; let v = pop[p]; if (v === 0 && (w === 0 || !r.pasa(disp * 0.6))) continue;
-        const i = p * 28 + k, f = Fi[o + p]; let obj = 0; const parte = w / (sw[i] + 0.004);
+        const i = p * 28 + k, f = Fi[o + p]; let obj = 0; const pio = f < 0.42 && !s.golpes ? (f / 0.42) ** 5 : 1, parte = w / (sw[i] + 0.004 * pio);
         if (w > 0 && parte > umbral) { obj = K[i] * Math.min(1, f * 1.15) * parte * azar; if (s.gremio > 1) { const j = p * 4, dep = ani[j + cl] + (cl < 3 ? ani[j + cl + 1] : 0); obj *= 1 - 0.22 * Math.min(1, dep / (v * 8 + 1e-3)) * (1 - s.def); } }
         if (v === 0) v = Math.min(obj * 0.12, 0.004); else v += (obj - v) * (obj > v ? sube : baja);
         if (v < min) v = 0; pop[p] = v;
@@ -256,7 +258,7 @@ export class Vida {
       s.diag = { k: kk / q, f: ff, sh }; let sa = 0;
       if (T > 0) {
         const mt = st / T, ra = 1 - Math.exp(-dt / (0.25 + s.nivel * 0.22)); s.temp += lim(mt - s.temp, -4, 4) * ra; let mx = 0;
-        for (let b = 0; b < 13; b++) { const q = bw[b] / T, obj = q > 0.03 ? Math.min(1, 0.25 + Math.sqrt(q) * 1.15) : s.afin[b] * 0.6; s.afin[b] += (obj - s.afin[b]) * ra * 0.35; if (!permite(s.forma, b)) s.afin[b] = 0; if (s.afin[b] > mx) mx = s.afin[b]; }
+        for (let b = 0; b < 13; b++) { const q = bw[b] / T, obj = q > 0.03 ? Math.min(1, 0.25 + Math.sqrt(q) * 1.15) : s.afin[b] * 0.6; s.afin[b] += (obj - s.afin[b]) * ra * 0.35; if (!permite(s.forma, b)) s.afin[b] = 0; else s.afin[b] = Math.max(s.afin[b], AFINES[b].some((c) => bw[c] / T > 0.12) ? 0.34 : 0.1); if (s.afin[b] > mx) mx = s.afin[b]; }
         if (mx > 0) for (let b = 0; b < 13; b++) { s.afin[b] /= mx; sa += s.afin[b]; }
       } else for (let b = 0; b < 13; b++) sa += s.afin[b];
       s.sa = sa;
@@ -279,7 +281,7 @@ export class Vida {
       // Balsas y vuelos: colonias lejanas
       if (r.pasa(1 - Math.exp(-dt * (REGLAS[s.forma].v ? 1.2 : 0.12)))) { const p = r.ent(NP); if (!s.pop[p] && this.#ajuste(s, p) > 0.25) s.pop[p] = 0.002; }
     }
-    if (this.sp.length < MAXV + 25 && r.pasa(1 - Math.exp(-0.55 * Math.min(3, this.clima.mut) * dt))) this.#radiar();
+    if (this.sp.length < MAXV + 45 && r.pasa(1 - Math.exp(-0.55 * Math.min(3, this.clima.mut) * dt))) this.#radiar();
     if (this.todas.size > 2600) this.#podar();
   }
   #extinguir(s, i) {

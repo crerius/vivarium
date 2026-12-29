@@ -2,6 +2,7 @@ import { Vida, ERAS } from './vida.js';
 import { Escena } from './escena.js';
 import { CATACLISMOS } from './cataclismos.js';
 import * as P from './paneles.js';
+import { cuadro } from './modelos3d.js';
 
 const $ = (id) => document.getElementById(id), CLAVE = 'vivarium.1';
 const VEL = [[0, '', 'pausa'], [1e3, '1 mil', 'años/s'], [25e3, '25 mil', 'años/s'], [25e4, '250 mil', 'años/s'], [1e6, '1 M', 'años/s'], [5e6, '5 M', 'años/s']];
@@ -77,7 +78,7 @@ const espera = () => new Promise((r) => setTimeout(r, 16));
 function descubrir() { listo = true; $('velo').classList.add('no'); }
 function nacer(sem = (Math.random() * 1e6) | 0) { listo = false; vida = new Vida(sem); esc.poner(vida, true); vida.avisos.length = 0; listo = true; velocidad(3); guardar(); }
 async function arrancar() {
-  esc = new Escena($('mapa')); gestos(); addEventListener('resize', () => esc.medir()); document.querySelectorAll('#nav button').forEach((b) => { b.onclick = () => (panel?.n === b.dataset.p ? cerrar(true) : op.panel(b.dataset.p)); }); $('b-ajustes').onclick = () => (panel?.n === 'ajustes' ? cerrar(true) : op.panel('ajustes')); $('cierra').onclick = () => cerrar(false); $('ap-no').onclick = noApunta; $('sg-no').onclick = soltar;
+  esc = new Escena($('mapa'), $('suelo')); gestos(); addEventListener('resize', () => esc.medir()); document.querySelectorAll('#nav button').forEach((b) => { b.onclick = () => (panel?.n === b.dataset.p ? cerrar(true) : op.panel(b.dataset.p)); }); $('b-ajustes').onclick = () => (panel?.n === 'ajustes' ? cerrar(true) : op.panel('ajustes')); $('cierra').onclick = () => cerrar(false); $('ap-no').onclick = noApunta; $('sg-no').onclick = soltar;
   await espera(); const g = leer(CLAVE), sem = new URLSearchParams(location.search).get('semilla'); let hecho = false;
   if (g && !sem) try {
     vida = new Vida(g.g.semilla, g.g); esc.poner(vida, false); Object.assign(esc.cam, g.cam); esc.medir(); velocidad(aj.vel); const seg = (Date.now() - g.real) / 1000; hecho = true;
@@ -88,5 +89,5 @@ async function arrancar() {
   requestAnimationFrame(bucle);
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) guardar(); }); addEventListener('pagehide', guardar); setInterval(guardar, 30000);
-window.__v = { get vida() { return vida; }, get esc() { return esc; }, op, toque, velocidad };
+window.__v = { cuadro, get vida() { return vida; }, get esc() { return esc; }, op, toque, velocidad };
 arrancar();

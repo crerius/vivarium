@@ -1,0 +1,8 @@
+// Lista de modelos 3D: las 100 especies diseñadas más variantes para que los mutantes tengan de dónde elegir.
+import fs from 'node:fs'; import { DISENADAS, REGLAS } from '../src/catalogo.js'; import { FORMAS } from '../src/formas.js'; import { Azar } from '../src/azar.js';
+const r = new Azar(2024), K = ['largo', 'grosor', 'cabeza', 'patas', 'cola'], L = [];
+const mod = (id, forma, l) => { const look = { adorno: l.adorno }; for (const k of K) look[k] = +l[k].toFixed(2); L.push({ id, forma, look }); };
+const OPC = { coco: ['espinas'], pez: ['vela', 'colmillos', 'espinas'], anfibio: ['cresta', 'cuernos'], lagarto: ['vela', 'cuernos', 'placas'], saurio: ['cuernos', 'placas', 'cresta'], cuadrupedo: ['ninguno', 'melena', 'placas'], coloso: ['cuernos', 'placas'], ave: ['ninguno', 'cresta'], primate: ['melena', 'penacho'], cuellilargo: ['espinas', 'cresta'], insecto: ['ninguno', 'antenas'], caracol: ['ninguno', 'espinas'], gusano: ['espinas', 'antenas'], tortuga: ['espinas', 'cuernos'], serpiente: ['cresta', 'cuernos'], cangrejo: ['espinas', 'ninguno'], trilobite: ['antenas'], estrella: ['ninguno', 'espinas'], calamar: ['ninguno', 'cresta'], ballena: ['ninguno'] };
+for (const d of DISENADAS) mod('d' + d.base, d.forma, d.look);
+for (const f of Object.keys(FORMAS)) { const hay = L.filter((m) => m.forma === f), op = OPC[f] || ['ninguno', 'puntas']; let i = 0; while (hay.length + i < 4 && REGLAS[f].niv > 1) { const look = { adorno: op[i % op.length] }; K.forEach((k, j) => { look[k] = ((i * 0.41 + j * 0.37 + r.n() * 0.35) % 1); }); mod(`x${f}${i}`, f, look); i++; } }
+fs.writeFileSync(new URL('../src/modelos.json', import.meta.url), '[\n' + L.map((m) => ' ' + JSON.stringify(m)).join(',\n') + '\n]\n'); console.log(L.length, 'modelos');
