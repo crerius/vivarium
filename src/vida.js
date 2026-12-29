@@ -191,7 +191,7 @@ export class Vida {
     }
     if (!C.don) { e.k = `${tipo}@${this.t.toFixed(2)}`; for (const s of this.sp) { const g = this.#vulnerable(s, tipo) * fz * r.entre(0.35, 1.25); if (g > 0.08) (s.golpes ||= {})[e.k] = +g.toFixed(2); } }
     this.eventos.push(e); this.sucio = true; this.clima = this.#clima();
-    this.anotar(C.don ? 'don' : 'cataclismo', `${C.frase}${lugar ? ' ' + lugar : ''}${grupo}.`, e.sp || null, 3, { tipo, natural }); return e;
+    this.anotar(C.don ? 'don' : 'cataclismo', `${C.frase}${lugar ? ' ' + lugar : ''}${grupo}.`, e.sp || null, 3, { cual: tipo, natural }); return e;
   }
   parcela(x, y) { return lim((y / CEL) | 0, 0, PH - 1) * PW + ((((x / CEL) | 0) % PW) + PW) % PW; }
   anotar(tipo, txt, id, peso, mas) { const n = { t: this.t, tipo, txt, id, peso, ...mas }; if (peso > 0 || this.cronica.length < 40) this.cronica.push(n); if (this.cronica.length > 420) { const i = this.cronica.findIndex((c) => c.peso < 2); this.cronica.splice(i < 0 ? 1 : i, 1); } this.avisos.push(n); if (this.avisos.length > 40) this.avisos.shift(); }
@@ -199,7 +199,7 @@ export class Vida {
   // ——— Un paso de `dt` millones de años ———
   paso(dt) {
     this.t += dt; const r = this.r;
-    for (const e of this.eventos) if (this.t - e.t >= e.dur && !e.fin) { e.fin = true; if (!CATACLISMOS[e.tipo].don) this.anotar('balance', e.muertas ? `Pasa ${CATACLISMOS[e.tipo].causa}. Se extinguieron ${e.muertas} de ${e.antes} especies.` : `Pasa ${CATACLISMOS[e.tipo].causa} sin extinciones.`, null, 2); }
+    for (const e of this.eventos) if (this.t - e.t >= e.dur && !e.fin) { e.fin = true; if (!CATACLISMOS[e.tipo].don) this.anotar('balance', e.muertas ? `Pasa ${CATACLISMOS[e.tipo].causa}. Se extinguieron ${e.muertas} de ${e.antes} especies.` : `Pasa ${CATACLISMOS[e.tipo].causa} sin extinciones.`, null, 2, { ev: [e.tipo, +e.t.toFixed(3), e.antes, e.muertas] }); }
     const habia = this.eventos.length; if (this.eventos.some((e) => e.fin)) { this.eventos = this.eventos.filter((e) => !e.fin); if (!this.eventos.length) for (const s of this.sp) delete s.golpes; }
     if (this.natural && !this.eventos.length && this.t > 30 && r.pasa(1 - Math.exp(-dt / 85))) this.lanzar(r.de(['meteorito', 'supervolcan', 'supervolcan', 'glaciacion', 'glaciacion', 'invernadero', 'invernadero', 'anoxia', 'gamma', 'pandemia', 'pandemia', 'sequia', 'diluvio']), undefined, undefined, r.entre(0.4, 1), true);
     this.clima = this.#clima(); this.tDeriva += dt;
@@ -301,6 +301,7 @@ export class Vida {
   }
   #cargar(g) {
     for (const k of ['t', 'ox', 'eventos', 'cronica', 'sigId', 'era', 'extintas', 'nacidas', 'hist', 'pasoHist', 'tHist', 'natural']) this[k] = g[k]; this.r.s = g.r; this.vistas = new Set(g.vistas);
+    for (const c of this.cronica) if (CATACLISMOS[c.tipo]) { c.cual = c.tipo; c.tipo = CATACLISMOS[c.cual].don ? 'don' : 'cataclismo'; } // partidas de la 1.1
     for (const o of g.sp) { o.afin = Float32Array.from(o.afin); o.desc = o.base >= 0 ? DISENADAS[o.base].desc : ''; if (o.pop) { const f = new Float32Array(NP); for (let p = 0; p < NP; p++) { const c = o.pop.charCodeAt(p); if (c > 39) f[p] = Math.exp((c - 40) / 7) * 1e-5; } o.pop = f; this.sp.push(o); } this.todas.set(o.id, o); }
     this.mundo = new Mundo(this.semilla, g.mundo); this.clima = this.#clima(); this.mundo.calcular(this.clima); this.#ecologia(1e-6);
   }

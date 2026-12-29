@@ -12,7 +12,8 @@
 <canvas id="mapa" aria-label="Mapa del planeta"></canvas>
 <header id="cab">
   <div class="tiempo"><div class="cifra"><b id="t-num">0</b><span id="t-uni">años</span></div><div id="era"></div></div>
-  <button id="b-ajustes" class="redondo" aria-label="Ajustes"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
+  <div class="botones"><button id="b-cine" class="redondo" aria-label="Modo documental"><svg viewBox="0 0 24 24"><rect x="2.500" y="6" width="13" height="12" rx="2.500"/><path d="M15.500 10.500l6-3v9l-6-3"/></svg></button>
+  <button id="b-ajustes" class="redondo" aria-label="Ajustes"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></div>
   <dl id="cifras">
     <div><dt>especies vivas</dt><dd id="c-viv">0</dd></div>
     <div><dt>extintas</dt><dd id="c-ext">0</dd></div>
@@ -22,6 +23,9 @@
   <div id="evento" hidden><span id="ev-nom"></span><i id="ev-barra"></i></div>
 </header>
 <div id="avisos" aria-live="polite"></div>
+<div id="guia" hidden><p id="gu-txt"></p><button id="gu-no">Saltar guía</button></div>
+<div id="cartel" aria-live="polite"><div><canvas id="ca-rt"></canvas><p id="ca-sup"></p><h2 id="ca-tit"></h2><p id="ca-txt"></p></div></div>
+<div id="cine" aria-hidden="true"><i id="telon"></i><div id="ci-pie"><h2 id="ci-nom"></h2><div id="ci-lat"></div><p id="ci-txt"></p></div><span id="ci-sal">Toca para salir</span><span id="ci-t"></span></div>
 <div id="apunta" hidden><p id="ap-txt"></p><button id="ap-no">Cancelar</button></div>
 <div id="sigue" hidden><button id="sg-ver"></button><button id="sg-no" aria-label="Dejar de seguir">Soltar</button></div>
 <section id="hoja" aria-hidden="true"><div class="asa" id="asa"></div><button id="cierra" class="redondo" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div id="cuerpo"></div></section>
@@ -31,6 +35,7 @@
     <button data-p="especies"><svg viewBox="0 0 24 24"><path d="M3 12c3-5 10-6 14-1l4-3v8l-4-3c-4 5-11 4-14-1z"/><circle cx="8" cy="11" r="1"/></svg>Especies</button>
     <button data-p="linaje"><svg viewBox="0 0 24 24"><path d="M3 12h5M8 5v14M8 5h5M8 19h12M13 2.500v5M13 2.500h7M13 7.500h7M8 13h12"/></svg>Linaje</button>
     <button data-p="cronica"><svg viewBox="0 0 24 24"><path d="M3 18l5-7 4 4 4-9 5 6M3 21.500h18"/></svg>Crónica</button>
+    <button data-p="metas"><svg viewBox="0 0 24 24"><path d="M5 21.500V3.500M5 4.500c4-2.500 8 2.500 14 0v9c-6 2.500-10-2.500-14 0"/></svg>Metas</button>
     <button data-p="cataclismos" class="rojo"><svg viewBox="0 0 24 24"><circle cx="8.500" cy="15.500" r="5"/><path d="M12.500 11.500L21 3M9 7l5-5M17 15l5-5"/></svg>Cataclismos</button>
   </nav>
 </footer>

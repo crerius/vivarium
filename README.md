@@ -5,6 +5,8 @@ Juego de observación de la evolución. Empieza con veinte microbios en un plane
 - **100 especies diseñadas** (`src/especies/`), de bacterias a cetáceos y primates, que aparecen cuando un linaje cercano llega al ecosistema adecuado. Entre ellas surgen, sin límite, especies nuevas por mutación.
 - **13 ecosistemas**: abismo, fumarolas, mar abierto, costa, pantano, selva, bosque, pradera, desierto, tundra, montaña, hielo y tierra volcánica.
 - **9 cataclismos y 3 dones** que puedes lanzar, además de los desastres naturales.
+- **Sonido**: música que cambia con las eras y los cataclismos, ambiente de cada ecosistema según lo que muestra la cámara, voces de los animales y un narrador en español.
+- **Modo documental** (la cámara elige qué mirar), **24 metas** que se conservan entre planetas y un resumen de quién cayó y quién resistió tras cada cataclismo.
 - Funciona sin internet, guarda solo y, si quieres, el tiempo sigue pasando mientras no estás.
 
 ## Cómo funciona la simulación
@@ -21,7 +23,9 @@ El mapa se divide en 864 parcelas y cada especie tiene una población en cada un
 | `src/relieve.js` | Terreno en WebGL: relieve, agua, bosques, dunas, nieve y lava |
 | `src/formas.js` | Dibujo sencillo de reserva de los 46 tipos de cuerpo |
 | `src/escena.js` | Mapa, individuos y efectos |
-| `src/paneles.js`, `src/app.js` | Interfaz |
+| `src/sonido.js`, `src/sonidos/` | Mezcla de música, ambientes, efectos y narrador |
+| `src/metas.js` | Metas |
+| `src/paneles.js`, `src/app.js` | Interfaz, modo documental y guía |
 
 ## Compilar
 
@@ -41,6 +45,14 @@ node herramientas/modelos.js                               # lista de modelos
 herramientas/blender/lanzar.sh /tmp/render                 # unos 25 minutos con 4 núcleos
 python3 herramientas/blender/empacar.py /tmp/render src/modelos
 blender -b --python herramientas/blender/paisaje.py -- /tmp/paisaje
+```
+
+### Sonidos
+
+Los audios de `src/sonidos/` se generaron con ElevenLabs. Para cambiarlos, pon los MP3 en una carpeta con el mismo nombre y prefijo (`mus-`, `amb-`, `ev-`, `ui-`, `vz-`, `na-`) y prepáralos con ffmpeg y numpy:
+
+```bash
+python3 herramientas/audio.py carpeta-con-mp3 src/sonidos
 ```
 
 `android/vivarium.keystore` firma la APK para que las actualizaciones se instalen sobre la versión anterior. Su contraseña está en el script: sirve para uso personal. Para publicar en Google Play, crea una clave nueva y no la subas al repositorio.

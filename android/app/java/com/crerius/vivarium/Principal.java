@@ -1,6 +1,7 @@
 package com.crerius.vivarium;
 
 import android.app.Activity;
+import android.media.AudioManager;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
@@ -16,6 +17,7 @@ public class Principal extends Activity {
     protected void onCreate(Bundle estado) {
         super.onCreate(estado);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        setVolumeControlStream(AudioManager.STREAM_MUSIC);
         web = new WebView(this);
         web.setBackgroundColor(0xFF0D2023);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -23,6 +25,7 @@ public class Principal extends Activity {
         a.setJavaScriptEnabled(true);
         a.setDomStorageEnabled(true);
         a.setTextZoom(100);
+        a.setMediaPlaybackRequiresUserGesture(false);
         a.setAllowContentAccess(false);
         setContentView(web);
         web.loadUrl("file:///android_asset/index.html");
@@ -40,7 +43,7 @@ public class Principal extends Activity {
 
     @Override
     protected void onPause() {
-        web.evaluateJavascript("window.guardarPartida&&guardarPartida()", null);
+        web.evaluateJavascript("window.pausar&&pausar(true)", null);
         web.onPause();
         super.onPause();
     }
@@ -49,6 +52,7 @@ public class Principal extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        web.evaluateJavascript("window.pausar&&pausar(false)", null);
     }
 
     @Override

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.crerius.vivarium">
+    <uses-permission android:name="android.permission.VIBRATE" />
     <application android:label="Vivarium" android:icon="@mipmap/icono" android:theme="@style/Tema" android:allowBackup="true" android:hardwareAccelerated="true">
         <activity android:name=".Principal" android:exported="true" android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode">

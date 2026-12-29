@@ -5,6 +5,7 @@ import { BIOMAS, NP, PW } from './mundo.js';
 import { DISENADAS, GREMIO_NOMBRE, NIVELES, FORMA_NOMBRE } from './catalogo.js';
 import { CATACLISMOS } from './cataclismos.js';
 import { ERAS } from './vida.js';
+import { METAS } from './metas.js';
 
 export const el = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstElementChild; };
 const nf = (n, d = 0) => n.toLocaleString('es-CO', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -83,7 +84,7 @@ export function linaje(op, v) {
 export function cronica(op, v) {
   const cat = v.cronica.filter((c) => c.tipo === 'cataclismo'), r = el(`<div><h2>Crónica del planeta</h2><h3>Especies vivas</h3><canvas class="graf" data-k="1"></canvas><h3>Oxígeno en el aire (%)</h3><canvas class="graf b" data-k="3"></canvas><h3>Temperatura media (°C)</h3><canvas class="graf b" data-k="2"></canvas><h3>Lo que ha pasado</h3><ul class="lista"></ul></div>`), U = r.querySelector('ul');
   const col = ['', '#c3e065', '#ffb066', '#6cc3cf']; requestAnimationFrame(() => r.querySelectorAll('.graf').forEach((g) => linea(g, v.hist, +g.dataset.k, col[g.dataset.k], cat)));
-  for (const e of [...v.cronica].reverse().slice(0, 170)) { const li = el(`<li><time>${corto(e.t)}</time></li>`), s = e.id && v.todas.get(e.id), x = el(s ? '<button></button>' : '<span></span>'); x.textContent = e.txt; if (e.tipo === 'cataclismo' || e.tipo === 'fin') x.className = 'f'; if (e.tipo === 'era' || e.tipo === 'don') x.className = 'v'; if (s) x.onclick = () => op.especie(s); li.append(x); U.append(li); } return r;
+  for (const e of [...v.cronica].reverse().slice(0, 170)) { const li = el(`<li><time>${corto(e.t)}</time></li>`), s = e.id && v.todas.get(e.id), x = el(s || e.ev ? '<button></button>' : '<span></span>'); x.textContent = e.txt; if (e.tipo === 'cataclismo' || e.tipo === 'fin') x.className = 'f'; if (e.tipo === 'era' || e.tipo === 'don') x.className = 'v'; if (s) x.onclick = () => op.especie(s); else if (e.ev) { x.className = 'ev'; x.onclick = () => op.balance(e.ev); } li.append(x); U.append(li); } return r;
 }
 
 const ICO = { meteorito: '<circle cx="8.5" cy="15.500" r="5"/><path d="M12.500 11.500L21 3M9 7l5-5M17 15l5-5"/>', supervolcan: '<path d="M2 21l6-11h8l6 11zM9 7c0-3 3-2 3-5M14 7c0-2 2-2 2-4"/>', glaciacion: '<path d="M12 2v20M3.500 7l17 10M20.500 7l-17 10M12 6l-2.500-2M12 6l2.500-2M12 18l-2.500 2M12 18l2.500 2"/>', invernadero: '<circle cx="12" cy="12" r="4.500"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>', anoxia: '<path d="M2 7c3-3 5 3 8 0s5 3 8 0 3 1 4 0M7 13l5 5M12 13l-5 5M15 14h5"/>', gamma: '<path d="M12 2l2 8 8 2-8 2-2 8-2-8-8-2 8-2z"/>', pandemia: '<circle cx="12" cy="12" r="5"/><path d="M12 7V3M12 21v-4M7 12H3M21 12h-4M8.500 8.500L5.500 5.500M18.500 18.500l-3-3M15.500 8.500l3-3M5.500 18.500l3-3"/>', sequia: '<path d="M2 9h20M7 9l3 5-3 7M10 14h6l2 7M15 9l1 5"/>', diluvio: '<path d="M2 14c3-3 5 3 8 0s5 3 8 0 3 1 4 0M2 19c3-3 5 3 8 0s5 3 8 0 3 1 4 0M12 9V2M8.500 5L12 1.500 15.500 5"/>', floracion: '<path d="M12 22V11M12 15c-4 0-6-2-6-5 4 0 6 2 6 5zM12 12c0-4 2-7 6-8 0 5-2 8-6 8z"/>', mutagenos: '<path d="M7 2c0 7 10 5 10 11S7 16 7 22M17 2c0 7-10 5-10 11s10 3 10 9M8.500 5h7M8.500 19h7"/>', panspermia: '<circle cx="12" cy="13" r="7"/><circle cx="12" cy="13" r="2.200"/><path d="M18 4l3-2M20 8l2-1"/>' };
@@ -96,5 +97,27 @@ export function ajustes(op, v, aj) {
   fila('Desastres naturales', 'El planeta sufre cataclismos por su cuenta', v.natural, (x) => { v.natural = x; op.guardar(); });
   fila('El tiempo sigue sin ti', 'Al volver, habrán pasado mil años por cada segundo de ausencia', aj.ausente, (x) => op.ajuste('ausente', x));
   fila('Avisos de especies nuevas', 'Mensajes sobre el mapa cuando algo nace o se extingue', aj.avisos, (x) => op.ajuste('avisos', x));
+  const son = el('<div class="sonido"><h3>Sonido</h3></div>'); for (const [k, t] of [['musica', 'Música'], ['efectos', 'Ambiente y efectos'], ['voz', 'Narrador']]) { const f = el(`<label class="desliza"><span>${t}</span><input type="range" min="0" max="1" step="0.05" value="${aj[k]}" aria-label="${t}"></label>`), i = f.querySelector('input'), p = () => i.style.setProperty('--v', i.value * 100 + '%'); p(); i.oninput = () => { p(); op.ajuste(k, +i.value); }; i.onchange = () => op.prueba(k); son.append(f); } r.querySelector('h2').after(son);
+  fila('Vibración', 'El teléfono vibra con los cataclismos y los logros', aj.vibra, (x) => op.ajuste('vibra', x));
+  const g = el('<button class="boton b" style="margin-top:16px">Ver la guía otra vez</button>'); g.onclick = () => op.guia(); r.append(g);
   r.append(el(`<p class="tenue" style="margin:16px 0">Planeta número ${v.semilla}. Han surgido ${nf(v.nacidas)} especies y se han extinguido ${nf(v.extintas)}.</p>`)); const b = el('<button class="boton r">Crear otro planeta</button>'); let seg = false; b.onclick = () => { if (!seg) { seg = true; b.textContent = 'Se borrará este planeta. Toca de nuevo para confirmar'; setTimeout(() => { seg = false; b.textContent = 'Crear otro planeta'; }, 4500); } else op.nuevo(); }; r.append(b); return r;
 }
+
+export function metas(op, v, M) {
+  const r = el(`<div><h2>Metas</h2><p class="tenue">${M.cuantas} de ${METAS.length} cumplidas. Las conservas aunque crees otro planeta.</p><div class="metas"></div></div>`), G = r.querySelector('.metas');
+  const l = METAS.map((m) => ({ m, h: M.hechas[m.id], a: M.avance(m, v) })).sort((a, b) => !!a.h - !!b.h || (a.h ? 0 : b.a - a.a));
+  for (const { m, h, a } of l) { const [q, z] = m.f(v, M.x), d = el(`<div class="meta${h ? ' ok' : ''}"><svg viewBox="0 0 24 24">${h ? '<circle cx="12" cy="12" r="9"/><path d="M7.5 12.500l3 3 6-6.500"/>' : '<circle cx="12" cy="12" r="9"/>'}</svg><div><b>${m.n}</b><span>${m.d}</span>${h ? `<small>A los ${edad(h.t)}, en el planeta ${h.s}</small>` : z > 1 ? `<i style="--v:${Math.round(a * 100)}%"></i><small>${nf(Math.floor(Math.min(q, z)))} de ${nf(z)}${m.u ? ' ' + m.u : ''}</small>` : ''}</div></div>`); G.append(d); } return r;
+}
+
+// Quién cayó y quién resistió en un cataclismo: ev = [tipo, t, especies antes, extintas]
+export function balance(op, v, ev) {
+  const [tipo, t, antes, muertas] = ev, C = CATACLISMOS[tipo], p = antes ? muertas / antes : 0, fin = t + C.dur + 0.5, todas = [...v.todas.values()];
+  const caidas = todas.filter((s) => s.muere !== null && s.muere >= t - 0.001 && s.muere <= fin).sort((a, b) => (b.base >= 0) - (a.base >= 0) || b.nivel - a.nivel), firmes = v.sp.filter((s) => s.nace < t).sort((a, b) => b.nivel - a.nivel || b.total - a.total), nuevas = v.sp.filter((s) => s.nace >= t).sort((a, b) => b.nivel - a.nivel);
+  const r = el(`<div><h2>Después de: ${C.nombre.toLowerCase()}</h2><p class="desc"></p><div class="saldo" style="--v:${Math.round(p * 100)}%"><i></i></div><div class="pies"><span>${muertas} ${muertas === 1 ? 'extinta' : 'extintas'}</span><span>${Math.max(0, antes - muertas)} resistieron</span></div></div>`);
+  r.querySelector('.desc').textContent = p >= 0.5 ? 'Fue una extinción masiva. Los nichos vacíos son una oportunidad para quien siga en pie.' : p >= 0.25 ? 'Fue un golpe muy duro. Harán falta millones de años para recuperar esta diversidad.' : p >= 0.08 ? 'La vida aguantó, aunque con pérdidas.' : 'Casi nadie cayó: la vida estaba preparada.';
+  const grupo = (x, l) => { if (!l.length) return; r.append(el(`<h3>${x}</h3>`)); const c = el('<div class="chips"></div>'); l.slice(0, 18).forEach((s) => c.append(chip(s, op))); if (l.length > 18) c.append(el(`<span class="tenue mas">y ${l.length - 18} más</span>`)); r.append(c); };
+  grupo('No lo lograron', caidas); grupo('Siguen aquí', firmes); grupo('Aparecieron después', nuevas); return r;
+}
+
+// Una frase corta para el modo documental
+export function frase(v, s) { if (s.desc) return s.desc; const p = v.todas.get(s.padre), a = v.t - s.nace; return `${GREMIO_NOMBRE[s.gremio]}${p ? `, desciende de ${p.nombre}` : ''}. ${a < 1 ? 'Acaba de aparecer' : `Lleva ${edad(a)} en el planeta`} y ${tendencia(s) < 0 ? 'cada vez quedan menos' : tendencia(s) > 0 ? 'su población crece' : 'se mantiene estable'}.`; }
