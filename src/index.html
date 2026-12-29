@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0d2023">
+<title>Vivarium</title>
+<style>/*CSS*/</style>
+</head>
+<body>
+<canvas id="mapa" aria-label="Mapa del planeta"></canvas>
+<header id="cab">
+  <div class="tiempo"><div class="cifra"><b id="t-num">0</b><span id="t-uni">años</span></div><div id="era"></div></div>
+  <button id="b-ajustes" class="redondo" aria-label="Ajustes"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
+  <dl id="cifras">
+    <div><dt>especies vivas</dt><dd id="c-viv">0</dd></div>
+    <div><dt>extintas</dt><dd id="c-ext">0</dd></div>
+    <div><dt>oxígeno</dt><dd id="c-ox">0 %</dd></div>
+    <div><dt>temperatura</dt><dd id="c-tem">15°</dd></div>
+  </dl>
+  <div id="evento" hidden><span id="ev-nom"></span><i id="ev-barra"></i></div>
+</header>
+<div id="avisos" aria-live="polite"></div>
+<div id="apunta" hidden><p id="ap-txt"></p><button id="ap-no">Cancelar</button></div>
+<div id="sigue" hidden><button id="sg-ver"></button><button id="sg-no" aria-label="Dejar de seguir">Soltar</button></div>
+<section id="hoja" aria-hidden="true"><div class="asa" id="asa"></div><button id="cierra" class="redondo" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div id="cuerpo"></div></section>
+<footer id="pie">
+  <div id="vel" role="radiogroup" aria-label="Velocidad del tiempo"></div>
+  <nav id="nav">
+    <button data-p="especies"><svg viewBox="0 0 24 24"><path d="M3 12c3-5 10-6 14-1l4-3v8l-4-3c-4 5-11 4-14-1z"/><circle cx="8" cy="11" r="1"/></svg>Especies</button>
+    <button data-p="linaje"><svg viewBox="0 0 24 24"><path d="M3 12h5M8 5v14M8 5h5M8 19h12M13 2.500v5M13 2.500h7M13 7.500h7M8 13h12"/></svg>Linaje</button>
+    <button data-p="cronica"><svg viewBox="0 0 24 24"><path d="M3 18l5-7 4 4 4-9 5 6M3 21.500h18"/></svg>Crónica</button>
+    <button data-p="cataclismos" class="rojo"><svg viewBox="0 0 24 24"><circle cx="8.500" cy="15.500" r="5"/><path d="M12.500 11.500L21 3M9 7l5-5M17 15l5-5"/></svg>Cataclismos</button>
+  </nav>
+</footer>
+<div id="velo"><div><h1>Vivarium</h1><p id="velo-txt">Formando el planeta…</p><button id="velo-b" hidden>Observar</button></div></div>
+<script>/*JS*/</script>
+</body>
+</html>

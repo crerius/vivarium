@@ -1,0 +1,17 @@
+{
+  "name": "vivarium",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "validar": "node herramientas/validar.js",
+    "test": "node --test pruebas/*.test.js",
+    "web": "node herramientas/empacar.js",
+    "apk": "node herramientas/empacar.js && bash android/compilar.sh"
+  },
+  "devDependencies": {
+    "@fontsource/alegreya": "^5.2.0",
+    "@fontsource/alegreya-sans": "^5.2.0",
+    "esbuild": "^0.25.0"
+  }
+}

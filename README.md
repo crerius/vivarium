@@ -1,1 +1,33 @@
-# vivarium
+# Vivarium
+
+Juego de observación de la evolución. Empieza con veinte microbios en un planeta de roca y agua, y sigue durante cientos o miles de millones de años: los continentes derivan, el oxígeno sube, los linajes se adaptan, se separan en especies nuevas y se extinguen.
+
+- **100 especies diseñadas** (`src/especies/`), de bacterias a cetáceos y primates, que aparecen cuando un linaje cercano llega al ecosistema adecuado. Entre ellas surgen, sin límite, especies nuevas por mutación.
+- **13 ecosistemas**: abismo, fumarolas, mar abierto, costa, pantano, selva, bosque, pradera, desierto, tundra, montaña, hielo y tierra volcánica.
+- **9 cataclismos y 3 dones** que puedes lanzar, además de los desastres naturales.
+- Funciona sin internet, guarda solo y, si quieres, el tiempo sigue pasando mientras no estás.
+
+## Cómo funciona la simulación
+
+El mapa se divide en 864 parcelas y cada especie tiene una población en cada una. Una especie compite con las de su mismo gremio (fotosintéticos, herbívoros, carnívoros…) y talla. Gana quien se ajusta mejor al ecosistema y la temperatura, y el alimento de cada nivel depende del anterior, así que una extinción abajo arrastra a los de arriba. Los animales que ves moverse son una muestra de esas poblaciones.
+
+| Archivo | Contenido |
+| --- | --- |
+| `src/vida.js` | Motor evolutivo |
+| `src/mundo.js` | Relieve, placas, clima y ecosistemas |
+| `src/cataclismos.js` | Desastres y dones |
+| `src/catalogo.js` | Especies diseñadas y qué forma puede evolucionar a cuál |
+| `src/formas.js` | Dibujo de los 46 tipos de cuerpo |
+| `src/escena.js` | Mapa, individuos y efectos |
+| `src/paneles.js`, `src/app.js` | Interfaz |
+
+## Compilar
+
+```bash
+npm install
+npm test
+npm run web   # dist/index.html, se abre en cualquier navegador
+npm run apk   # dist/vivarium-<versión>.apk (requisitos en android/compilar.sh)
+```
+
+`android/vivarium.keystore` firma la APK para que las actualizaciones se instalen sobre la versión anterior. Su contraseña está en el script: sirve para uso personal. Para publicar en Google Play, crea una clave nueva y no la subas al repositorio.
