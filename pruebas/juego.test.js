@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Vida } from '../src/vida.js';
+import { Mundo } from '../src/mundo.js';
+import { instante } from '../src/pelicula.js';
 import { Metas, METAS } from '../src/metas.js';
 import { CATACLISMOS } from '../src/cataclismos.js';
 
@@ -54,4 +56,13 @@ test('una favorita y su nombre propio sobreviven al guardado', () => {
 
 test('el narrador tiene grabada cada una de las 100 especies', () => {
   const faltan = []; for (let i = 0; i < 100; i++) if (!sonidos.has('es-' + i)) faltan.push(i); assert.deepEqual(faltan, []);
+});
+
+test('el álbum del planeta permite reconstruir el mapa y cabe en la partida', () => {
+  const v = new Vida(5); while (v.t < 420) v.paso(0.8); assert.ok(v.album.length > 40 && v.album.length <= 151, `${v.album.length} fotos`);
+  for (let i = 1; i < v.album.length; i++) assert.ok(v.album[i].t > v.album[i - 1].t); assert.ok(JSON.stringify(v.album).length < 260e3);
+  const f = instante(v), m = new Mundo(v.semilla, { ...structuredClone(v.mundo.datos()), marcas: [] }); m.cratones.forEach((c, i) => { c.x = f.c[i * 2]; c.y = f.c[i * 2 + 1]; }); m.calientes.forEach((c, i) => { c.x = f.h[i]; }); m.marcas = structuredClone(v.mundo.marcas); m.calcular({ dT: f.k[0], mar: f.k[1], hum: f.k[2] });
+  let ig = 0; v.mundo.calcular(v.clima); for (let i = 0; i < m.bio.length; i++) ig += m.bio[i] === v.mundo.bio[i]; assert.ok(ig / m.bio.length > 0.97, `coincide ${ig / m.bio.length}`);
+  const w = new Vida(v.semilla, JSON.parse(JSON.stringify(v.guardar()))); assert.equal(w.album.length, v.album.length);
+  const viejo = JSON.parse(JSON.stringify(v.guardar())); delete viejo.album; delete viejo.pasoAl; delete viejo.tAl; const z = new Vida(v.semilla, viejo); z.paso(0.8); assert.equal(z.album.length, 1);
 });

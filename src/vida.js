@@ -1,5 +1,6 @@
 // Motor evolutivo. Cada especie tiene una población por parcela; la selección,
 // la dispersión, la especiación y la extinción salen de la competencia por nichos.
+import { instante, aclara } from './pelicula.js';
 import { Azar } from './azar.js';
 import { Mundo, PW, PH, NP, MW, MH, CEL, BIOMAS, IB, PLANETAS } from './mundo.js';
 import { DISENADAS, REGLAS, GREMIOS, FORMA_NOMBRE } from './catalogo.js';
@@ -35,7 +36,7 @@ export class Vida {
   constructor(semilla, g, tipo) {
     this.semilla = semilla >>> 0; this.r = new Azar(this.semilla ^ 0x51ed270b);
     this.t = 0; this.ox = 0; this.eventos = []; this.cronica = []; this.sp = []; this.todas = new Map();
-    this.sigId = 1; this.era = 1; this.vistas = new Set(); this.extintas = 0; this.nacidas = 0; this.hist = []; this.pasoHist = 0.5; this.tHist = 0;
+    this.sigId = 1; this.era = 1; this.vistas = new Set(); this.extintas = 0; this.nacidas = 0; this.hist = []; this.pasoHist = 0.5; this.tHist = 0; this.album = []; this.pasoAl = 1; this.tAl = 0; this.evAl = null;
     this.natural = true; this.tDeriva = 0; this.avisos = [];
     const f = () => new Float32Array(NP);
     this.verde = f(); this.plancton = f(); this.densidad = f(); this.fotoT = 0;
@@ -191,7 +192,7 @@ export class Vida {
     }
     if (!C.don) { e.k = `${tipo}@${this.t.toFixed(2)}`; for (const s of this.sp) { const g = this.#vulnerable(s, tipo) * fz * r.entre(0.35, 1.25); if (g > 0.08) (s.golpes ||= {})[e.k] = +g.toFixed(2); } }
     this.eventos.push(e); this.sucio = true; this.clima = this.#clima();
-    this.anotar(C.don ? 'don' : 'cataclismo', `${C.frase}${lugar ? ' ' + lugar : ''}${grupo}.`, e.sp || null, 3, { cual: tipo, natural }); return e;
+    this.anotar(C.don ? 'don' : 'cataclismo', `${C.frase}${lugar ? ' ' + lugar : ''}${grupo}.`, e.sp || null, 3, { cual: tipo, natural }); if (!C.don) { this.evAl = tipo; this.tAl = Math.min(this.tAl, this.t + e.dur * 0.35); } return e;
   }
   parcela(x, y) { return lim((y / CEL) | 0, 0, PH - 1) * PW + ((((x / CEL) | 0) % PW) + PW) % PW; }
   anotar(tipo, txt, id, peso, mas) { const n = { t: this.t, tipo, txt, id, peso, ...mas }; if (peso > 0 || this.cronica.length < 40) this.cronica.push(n); if (this.cronica.length > 420) { const i = this.cronica.findIndex((c) => c.peso < 2); this.cronica.splice(i < 0 ? 1 : i, 1); } this.avisos.push(n); if (this.avisos.length > 40) this.avisos.shift(); }
@@ -210,6 +211,7 @@ export class Vida {
     this.ox = lim(this.ox + dt * (0.042 * Math.min(1.35, 0.35 + this.fotoT / 110) - 0.0011 * this.ox), 0, 32);
     this.#evolucion(dt);
     if (this.t >= this.tHist) { this.hist.push([+this.t.toFixed(2), this.sp.length, +(15 + v.dT).toFixed(1), +this.ox.toFixed(1)]); this.tHist = this.t + this.pasoHist; if (this.hist.length > 700) { this.hist = this.hist.filter((_, i) => i % 2 === 0); this.pasoHist *= 2; } }
+    if (this.t >= this.tAl) { this.album.push(instante(this, this.evAl)); this.evAl = null; const n = this.album.length; this.album = aclara(this.album); if (this.album.length < n) this.pasoAl *= 2; this.tAl = this.t + this.pasoAl; }
   }
 
   #ecologia(dt) {
@@ -297,10 +299,10 @@ export class Vida {
   // ——— Guardado ———
   guardar() {
     const cod = (s) => { const o = { ...s, afin: [...s.afin].map((v) => +v.toFixed(2)) }; delete o.diag; delete o.desc; if (s.base < 0) o.desc = undefined; if (s.pop) { o.pop = Array.from(s.pop, (v) => String.fromCharCode(v ? lim(Math.round(Math.log(v / 1e-5) * 7) + 40, 40, 125) : 39)).join(''); } else { o.hist = s.hist.filter((_, i, h) => i % Math.ceil(h.length / 12) === 0); } return o; };
-    return { v: 1, semilla: this.semilla, r: this.r.s, t: this.t, ox: this.ox, eventos: this.eventos, cronica: this.cronica, sigId: this.sigId, era: this.era, vistas: [...this.vistas], extintas: this.extintas, nacidas: this.nacidas, hist: this.hist, pasoHist: this.pasoHist, tHist: this.tHist, natural: this.natural, mundo: this.mundo.datos(), sp: [...this.todas.values()].map(cod) };
+    return { v: 1, semilla: this.semilla, r: this.r.s, t: this.t, ox: this.ox, eventos: this.eventos, cronica: this.cronica, sigId: this.sigId, era: this.era, vistas: [...this.vistas], extintas: this.extintas, nacidas: this.nacidas, hist: this.hist, pasoHist: this.pasoHist, tHist: this.tHist, album: this.album, pasoAl: this.pasoAl, tAl: this.tAl, natural: this.natural, mundo: this.mundo.datos(), sp: [...this.todas.values()].map(cod) };
   }
   #cargar(g) {
-    for (const k of ['t', 'ox', 'eventos', 'cronica', 'sigId', 'era', 'extintas', 'nacidas', 'hist', 'pasoHist', 'tHist', 'natural']) this[k] = g[k]; this.r.s = g.r; this.vistas = new Set(g.vistas);
+    for (const k of ['t', 'ox', 'eventos', 'cronica', 'sigId', 'era', 'extintas', 'nacidas', 'hist', 'pasoHist', 'tHist', 'natural', 'album', 'pasoAl', 'tAl']) if (g[k] !== undefined) this[k] = g[k]; this.r.s = g.r; this.vistas = new Set(g.vistas);
     for (const c of this.cronica) if (CATACLISMOS[c.tipo]) { c.cual = c.tipo; c.tipo = CATACLISMOS[c.cual].don ? 'don' : 'cataclismo'; } // partidas de la 1.1
     for (const o of g.sp) { o.afin = Float32Array.from(o.afin); o.desc = o.base >= 0 ? DISENADAS[o.base].desc : ''; if (o.pop) { const f = new Float32Array(NP); for (let p = 0; p < NP; p++) { const c = o.pop.charCodeAt(p); if (c > 39) f[p] = Math.exp((c - 40) / 7) * 1e-5; } o.pop = f; this.sp.push(o); } this.todas.set(o.id, o); }
     this.mundo = new Mundo(this.semilla, g.mundo); this.clima = this.#clima(); this.mundo.calcular(this.clima); this.#ecologia(1e-6);

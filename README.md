@@ -9,6 +9,7 @@ Juego de observación de la evolución. Empieza con veinte microbios en un plane
 - **Modo documental** (la cámara elige qué mirar), **30 metas** que se conservan entre planetas y un resumen de quién cayó y quién resistió tras cada cataclismo.
 - **Un narrador que presenta las 100 especies**: en el modo documental y con el botón «Escuchar» de cada ficha.
 - **Vida de cerca**: día y noche, seres luminosos, animales que duermen, grupos, lluvia y nieve según el ecosistema.
+- **La película del planeta**: el mapa de cualquier época, recalculado desde el origen hasta hoy, y la línea de antepasados de cada ser.
 - **6 tipos de planeta** para empezar, especies favoritas con nombre propio y fotos para compartir.
 - Funciona sin internet, guarda solo y, si quieres, el tiempo sigue pasando mientras no estás.
 
@@ -27,6 +28,7 @@ El mapa se divide en 864 parcelas y cada especie tiene una población en cada un
 | `src/formas.js` | Dibujo sencillo de reserva de los 46 tipos de cuerpo |
 | `src/escena.js` | Mapa, individuos y efectos |
 | `src/sonido.js`, `src/sonidos/` | Mezcla de música, ambientes, efectos y narrador |
+| `src/pelicula.js` | Álbum del planeta y reconstrucción de mapas del pasado |
 | `src/metas.js` | Metas |
 | `src/paneles.js`, `src/app.js` | Interfaz, modo documental y guía |
 

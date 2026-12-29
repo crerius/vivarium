@@ -25,7 +25,7 @@ const op = {
   seguir(s) { cerrar(true); esc.seleccionar(null); if (esc.seguir(s)) { mirada = s.id; $('sigue').hidden = false; document.body.classList.add('sigue'); $('sg-ver').textContent = `Siguiendo a ${s.nombre}`; $('sg-ver').onclick = () => op.especie(s); } },
   territorio(s) { cerrar(true); esc.seleccionar(s); mirada = s.id; esc.sigue = null; esc.ir(esc.cam.x, 96, esc.zmin); $('sigue').hidden = false; document.body.classList.add('sigue'); $('sg-ver').textContent = `Territorio de ${s.nombre}`; $('sg-ver').onclick = () => op.especie(s); },
   lanzar(k) { const C = CATACLISMOS[k]; cerrar(true); soltar(); if (C.lugar) { apunta = k; $('ap-txt').textContent = `${C.nombre}: toca el mapa`; $('apunta').hidden = false; document.body.classList.add('apunta'); } else lanzar(k); },
-  guardar, ajuste(k, x) { aj[k] = x; esc.diaNoche = aj.dia; son.volumen(); clearTimeout(tAj); tAj = setTimeout(guardar, 300); }, planetas() { abrir('planetas', () => P.planetas(op, vida)); }, nuevo(sem, tipo) { cerrar(true); soltar(); M.nuevoPlaneta(); nacer(sem, tipo); origen(); },
+  guardar, ajuste(k, x) { aj[k] = x; esc.diaNoche = aj.dia; son.volumen(); clearTimeout(tAj); tAj = setTimeout(guardar, 300); }, pelicula() { abrir('pelicula', () => P.pelicula(op, vida)); }, planetas() { abrir('planetas', () => P.planetas(op, vida)); }, nuevo(sem, tipo) { cerrar(true); soltar(); M.nuevoPlaneta(); nacer(sem, tipo); origen(); },
   escuchar(s) { son.presenta(s.base, true); }, tieneVoz: (s) => son.tieneVoz(s),
   favorita(s) { s.fav = !s.fav; s.favT = s.fav ? vida.t : undefined; if (s.fav) { M.x.fav = 1; son.toca('ui-nace', { v: 0.5, ton: 1.2 }); } guardar(); }, nombrar(s, t) { s.nombre = t; s.propio = true; M.x.bautizo = 1; guardar(); },
 };
@@ -73,7 +73,7 @@ function velocidad(i) { aj.vel = i; [...$('vel').children].forEach((b, k) => { b
 VEL.forEach(([v, a, b], i) => { const x = P.el(`<button role="radio" aria-label="${v ? a + ' ' + b : 'Pausa'}">${v ? `${a}<small>${b}</small>` : '<svg viewBox="0 0 24 24"><rect x="6" y="5" width="4.500" height="14" rx="1"/><rect x="13.500" y="5" width="4.500" height="14" rx="1"/></svg>'}</button>`); x.onclick = () => { velocidad(i); guardar(); }; $('vel').append(x); });
 let acum = 0, lento = 0;
 function avanzar(dt) {
-  let v = VEL[aj.vel][0] / 1e6; if (!v) return; let tope = Infinity; for (const e of vida.eventos) if (e.tipo !== 'panspermia') tope = Math.min(tope, e.dur / 16);
+  let v = VEL[aj.vel][0] / 1e6; if (!v || panel?.n === 'pelicula') return; let tope = Infinity; for (const e of vida.eventos) if (e.tipo !== 'panspermia') tope = Math.min(tope, e.dur / 16);
   const fr = v > tope; $('vel').classList.toggle('lento', fr); v = Math.min(v, tope); if (tCartel) v *= 0.12; acum += dt; const cada = lento > 26 ? 0.2 : 0.1; if (acum < cada) return;
   const t0 = performance.now(); vida.paso(v * Math.min(acum, 0.4)); acum = 0; lento += (performance.now() - t0 - lento) * 0.1; avisar();
 }
