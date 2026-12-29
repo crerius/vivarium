@@ -21,7 +21,7 @@ class Sprites {
   pide(s, f, px) {
     const g = px > 118; let e = this.m.get(s.id); if (!e) { e = { q: new Array(FR), g }; this.m.set(s.id, e); }
     if (g && !e.g && this.cupo > 0) { this.n -= e.q.filter(Boolean).length; e.a = e.q.find(Boolean); e.q = new Array(FR); e.g = true; }
-    e.u = performance.now(); if (e.q[f]) return e.q[f]; const nuevo = !e.a && !e.q.some(Boolean); if ((nuevo ? this.cupoN : this.cupo) > 0 && preparado(s)) { if (nuevo) this.cupoN--; else this.cupo--; const im = cuadro(s, f, e.g ? 1 : 0.5); if (im) { e.q[f] = im; if ((this.n += e.g ? 4 : 1) > 2600) this.#suelta(); return im; } }
+    e.u = performance.now(); if (e.q[f]) return e.q[f]; const nuevo = !e.a && !e.q.some(Boolean); if ((nuevo ? this.cupoN : this.cupo) > 0 && preparado(s)) { if (nuevo) this.cupoN--; else this.cupo--; const t0 = performance.now(), im = cuadro(s, f, e.g ? 1 : 0.5); if ((this.gasto += performance.now() - t0) > 7) this.cupo = this.cupoN = 0; if (im) { e.q[f] = im; if ((this.n += e.g ? 4 : 1) > 2600) this.#suelta(); return im; } }
     for (let d = 1; d < FR; d++) { const q = e.q[(f - d + FR) % FR]; if (q) return q; } return e.a || null;
   }
   #suelta() { const v = [...this.m].sort((a, b) => a[1].u - b[1].u).slice(0, this.m.size >> 1); for (const [k, i] of v) { this.n -= i.q.filter(Boolean).length * (i.g ? 4 : 1); this.m.delete(k); } }
@@ -142,7 +142,7 @@ export class Escena {
   }
 
   cuadro(ahora, dt) {
-    const { c, d, v } = this, k = this.cam; this.t += dt; this.#terreno(ahora); this.sp.cupo = 3; this.sp.cupoN = 5; this.#horas(dt); this.#tiempo(dt);
+    const { c, d, v } = this, k = this.cam; this.t += dt; this.#terreno(ahora); this.sp.cupo = 3; this.sp.cupoN = 5; this.sp.gasto = 0; this.#horas(dt); this.#tiempo(dt);
     if (this.sigue) { if (this.sigue.muere || !this.ag.includes(this.sigue)) { const s = this.sigue.s; this.sigue = null; if (s.pop) this.seguir(s); } else { const q = Math.min(1, dt * 3); k.x += dx0(this.sigue.x - k.x) * q; k.y += (this.sigue.y + (this.margen.abajo / 2) / k.z - k.y) * q; if (this.dest) { k.z += (this.dest.z - k.z) * q; if (Math.abs(this.dest.z - k.z) < 0.1) this.dest = null; } this.#acotar(); } }
     else if (this.dest) { const q = Math.min(1, dt * 3.2), D = this.dest; k.z += (D.z - k.z) * q; k.x += dx0(D.x - k.x) * q; k.y += (D.y + (this.margen.abajo / 2) / k.z - k.y) * q; const an = k.y; this.#acotar(); if (Math.abs(D.z - k.z) < 0.05 && Math.abs(dx0(D.x - k.x)) < 0.1) this.dest = null; }
     if (ahora - this.tPob > 260) { this.tPob = ahora; this.#poblar(); } this.#vivir(dt);
