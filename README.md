@@ -6,7 +6,7 @@ Juego de observación de la evolución. Empieza con veinte microbios en un plane
 - **13 ecosistemas**: abismo, fumarolas, mar abierto, costa, pantano, selva, bosque, pradera, desierto, tundra, montaña, hielo y tierra volcánica.
 - **9 cataclismos y 3 dones** que puedes lanzar, además de los desastres naturales.
 - **Sonido**: música que cambia con las eras y los cataclismos, ambiente de cada ecosistema según lo que muestra la cámara, voces de los animales y un narrador en español.
-- **Modo documental** (la cámara elige qué mirar), **24 metas** que se conservan entre planetas y un resumen de quién cayó y quién resistió tras cada cataclismo.
+- **Modo documental** (la cámara elige qué mirar), **30 metas** que se conservan entre planetas y un resumen de quién cayó y quién resistió tras cada cataclismo.
 - Funciona sin internet, guarda solo y, si quieres, el tiempo sigue pasando mientras no estás.
 
 ## Cómo funciona la simulación

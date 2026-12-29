@@ -10,7 +10,7 @@ import { NP, PW, CEL, BIOMAS } from './mundo.js';
 const $ = (id) => document.getElementById(id), CLAVE = 'vivarium.1';
 const VEL = [[0, '', 'pausa'], [1e3, '1 mil', 'años/s'], [25e3, '25 mil', 'años/s'], [25e4, '250 mil', 'años/s'], [1e6, '1 M', 'años/s'], [5e6, '5 M', 'años/s']];
 const leer = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
-let aj = { vel: 3, ausente: true, avisos: true, vibra: true, musica: 0.7, efectos: 0.8, voz: 0.9, guia: false, ...leer(CLAVE + '.aj') }, vida, esc, panel = null, listo = false, apunta = null, sinSitio = false;
+let aj = { vel: 3, ausente: true, avisos: true, vibra: true, dia: true, musica: 0.7, efectos: 0.8, voz: 0.9, guia: false, ...leer(CLAVE + '.aj') }, vida, esc, panel = null, listo = false, apunta = null, sinSitio = false;
 const son = new Sonido(aj), M = new Metas(leer(CLAVE + '.metas')), vibra = (p) => { if (aj.vibra) try { navigator.vibrate?.(p); } catch { /* sin vibración */ } };
 
 function guardar() { if (!vida || !listo) return; try { localStorage.setItem(CLAVE, JSON.stringify({ g: vida.guardar(), real: Date.now(), cam: esc.cam })); localStorage.setItem(CLAVE + '.aj', JSON.stringify(aj)); localStorage.setItem(CLAVE + '.metas', JSON.stringify(M.datos())); } catch (e) { if (!sinSitio) { sinSitio = true; aviso({ txt: 'No se pudo guardar: falta espacio en el teléfono.', peso: 3 }); } } }
@@ -22,12 +22,13 @@ const op = {
   balance(ev) { abrir('balance', () => P.balance(op, vida, ev)); },
   guia() { cerrar(true); guia.poner(0); }, prueba(k) { if (k === 'efectos') son.toca('ui-nace', { v: 0.6 }); if (k === 'voz') { son.tNar = 0; son.narra('calma'); } },
   pista(d) { abrir('pista', () => P.pista(op, d)); },
-  seguir(s) { cerrar(true); esc.seleccionar(null); if (esc.seguir(s)) { $('sigue').hidden = false; document.body.classList.add('sigue'); $('sg-ver').textContent = `Siguiendo a ${s.nombre}`; $('sg-ver').onclick = () => op.especie(s); } },
-  territorio(s) { cerrar(true); esc.seleccionar(s); esc.sigue = null; esc.ir(esc.cam.x, 96, esc.zmin); $('sigue').hidden = false; document.body.classList.add('sigue'); $('sg-ver').textContent = `Territorio de ${s.nombre}`; $('sg-ver').onclick = () => op.especie(s); },
+  seguir(s) { cerrar(true); esc.seleccionar(null); if (esc.seguir(s)) { mirada = s.id; $('sigue').hidden = false; document.body.classList.add('sigue'); $('sg-ver').textContent = `Siguiendo a ${s.nombre}`; $('sg-ver').onclick = () => op.especie(s); } },
+  territorio(s) { cerrar(true); esc.seleccionar(s); mirada = s.id; esc.sigue = null; esc.ir(esc.cam.x, 96, esc.zmin); $('sigue').hidden = false; document.body.classList.add('sigue'); $('sg-ver').textContent = `Territorio de ${s.nombre}`; $('sg-ver').onclick = () => op.especie(s); },
   lanzar(k) { const C = CATACLISMOS[k]; cerrar(true); soltar(); if (C.lugar) { apunta = k; $('ap-txt').textContent = `${C.nombre}: toca el mapa`; $('apunta').hidden = false; document.body.classList.add('apunta'); } else lanzar(k); },
-  guardar, ajuste(k, x) { aj[k] = x; son.volumen(); clearTimeout(tAj); tAj = setTimeout(guardar, 300); }, nuevo() { cerrar(true); soltar(); M.nuevoPlaneta(); nacer(); origen(); },
+  guardar, ajuste(k, x) { aj[k] = x; esc.diaNoche = aj.dia; son.volumen(); clearTimeout(tAj); tAj = setTimeout(guardar, 300); }, planetas() { abrir('planetas', () => P.planetas(op, vida)); }, nuevo(sem, tipo) { cerrar(true); soltar(); M.nuevoPlaneta(); nacer(sem, tipo); origen(); },
+  favorita(s) { s.fav = !s.fav; s.favT = s.fav ? vida.t : undefined; if (s.fav) { M.x.fav = 1; son.toca('ui-nace', { v: 0.5, ton: 1.2 }); } guardar(); }, nombrar(s, t) { s.nombre = t; s.propio = true; M.x.bautizo = 1; guardar(); },
 };
-let tAj = 0;
+let tAj = 0, mirada = 0;
 const pila = [];
 function abrir(n, f, igual) { if (panel && !igual && n !== 'especies' && panel.n !== n || panel?.n === 'especie') pila.push(panel); if (['especies', 'linaje', 'cronica', 'cataclismos', 'ajustes', 'metas'].includes(n)) pila.length = 0; panel = { n, f }; pintar(); }
 function pintar() { const c = $('cuerpo'); c.replaceChildren(panel.f()); c.scrollTop = panel.y || 0; $('hoja').classList.add('on'); $('hoja').setAttribute('aria-hidden', 'false'); document.body.classList.add('hoja'); esc.margen.abajo = innerWidth < 820 ? $('hoja').offsetHeight : 0; document.querySelectorAll('#nav button').forEach((b) => b.classList.toggle('on', b.dataset.p === panel.n)); }
@@ -43,14 +44,19 @@ function lanzar(k, x, y) { M.x.lanzados++; const e = vida.lanzar(k, x, y, 1); su
 function suceso(e) { const C = CATACLISMOS[e.tipo]; esc.efecto(e); son.evento(e, C); if (e.tipo === 'meteorito') setTimeout(() => vibra([260, 60, 160, 80, 90]), 1100); else if (!C.don) vibra([90, 70, 90]); else vibra(35); if (cine.on && e.x !== undefined) { cine.t = 9; cine.lugar = [e.x, e.y]; } }
 
 // ——— Cartelas: comienzo y cambios de era ———
-let tCartel = 0;
-function cartel({ sup, tit, txt, s, d }) { $('ca-sup').textContent = sup; $('ca-tit').textContent = tit; $('ca-txt').textContent = txt; const c = $('ca-rt'); c.hidden = !s; if (s) retratar(c, s, 150, 2); $('cartel').classList.add('on'); document.body.classList.add('cartel'); clearTimeout(tCartel); tCartel = setTimeout(() => { tCartel = 0; $('cartel').classList.remove('on'); document.body.classList.remove('cartel'); }, d * 1000); }
+let tCartel = 0, finCartel = 0;
+function cartel({ sup, tit, txt, s, d }) { finCartel = performance.now() + d * 1000; $('ca-sup').textContent = sup; $('ca-tit').textContent = tit; $('ca-txt').textContent = txt; const c = $('ca-rt'); c.hidden = !s; if (s) retratar(c, s, 150, 2); $('cartel').classList.add('on'); document.body.classList.add('cartel'); clearTimeout(tCartel); tCartel = setTimeout(() => { tCartel = 0; $('cartel').classList.remove('on'); document.body.classList.remove('cartel'); }, d * 1000); }
 function origen() { cartel({ sup: `Planeta ${vida.semilla}`, tit: 'El origen', txt: NARRA.origen, d: 11.5 }); son.tNar = 0; son.narra('origen', 0.8); }
 
 // ——— Avisos ———
-function aviso(a) { const d = P.el(`<div class="aviso p${a.peso} ${a.tipo || ''}"></div>`); d.textContent = a.txt; if (a.tit) d.prepend(P.el(`<b>${a.tit}</b>`)); if (a.ver) d.append(P.el(`<u>${a.ver}</u>`)); if (a.abre) d.onclick = a.abre; else if (a.id) d.onclick = () => { const s = vida.todas.get(a.id); if (s) op.especie(s); }; const A = $('avisos'); A.append(d); d.peso = a.ver ? 4 : a.peso; while (A.children.length > 2) { const l = [...A.children].slice(0, -1); l.sort((p, q) => p.peso - q.peso)[0].remove(); } setTimeout(() => { d.classList.add('sale'); setTimeout(() => d.remove(), 500); }, a.ver ? 10000 : a.peso > 2 ? 6500 : 3800); }
+function aviso(a) { if (tCartel) { if (a.peso > 2) setTimeout(() => aviso(a), Math.max(0, finCartel - performance.now()) + 500); return; } const d = P.el(`<div class="aviso p${a.peso} ${a.tipo || ''}"></div>`); d.textContent = a.txt; if (a.tit) d.prepend(P.el(`<b>${a.tit}</b>`)); if (a.ver) d.append(P.el(`<u>${a.ver}</u>`)); const su = a.id && a.peso > 1 && vida.todas.get(a.id); if (su) { const t = P.el('<div></div>'), cv = P.el('<canvas></canvas>'); t.append(...d.childNodes); d.append(cv, t); d.classList.add('con'); retratar(cv, su, 46, 2); } if (a.abre) d.onclick = a.abre; else if (a.id) d.onclick = () => { const s = vida.todas.get(a.id); if (s) op.especie(s); }; const A = $('avisos'); A.append(d); d.peso = a.ver ? 4 : a.peso; while (A.children.length > 2) { const l = [...A.children].slice(0, -1); l.sort((p, q) => p.peso - q.peso)[0].remove(); } setTimeout(() => { d.classList.add('sale'); setTimeout(() => d.remove(), 500); }, a.ver ? 10000 : a.peso > 2 ? 6500 : 3800); }
 let tAviso = 0;
+// Avisos propios de las especies favoritas: descendientes, declive y extinción
+const refFav = new Map();
+function favoritas() { for (const s of vida.sp) if (s.fav) { const r = Math.max((refFav.get(s.id) || 0) * 0.997, s.total); if (s.total < r * 0.4 && !tCartel) { refFav.set(s.id, s.total); aviso({ tit: `${s.nombre} está en peligro`, txt: 'Tu favorita ha perdido más de la mitad de su población.', tipo: 'peligro', peso: 3, id: s.id }); vibra(50); } else refFav.set(s.id, r); } }
 function oir(a) {
+  if (a.tipo === 'muere' && a.id === mirada && !$('sigue').hidden) { a.peso = 3; soltar(); }
+  const f = a.id && vida.todas.get(a.id); if (f?.fav && a.tipo === 'muere') { const h = vida.sp.filter((s) => s.padre === f.id).length; a.peso = 3; a.tit = `Adiós, ${f.nombre}`; a.txt = `Tu favorita se extinguió por ${f.causa}.${h ? ` Deja ${h === 1 ? 'una especie hija viva' : `${h} especies hijas vivas`}.` : ''}`; } else if (a.tipo === 'nace' && vida.todas.get(f?.padre)?.fav) { a.peso = 2; a.tit = 'Tu favorita tiene descendencia'; }
   if (a.tipo === 'nace') son.nace(a.peso > 1); else if (a.tipo === 'muere') son.muere(a.peso); else if (a.tipo === 'fin') { son.tNar = 0; son.narra('fin', 1); }
   else if (a.tipo === 'era') { const s = vida.todas.get(a.id); son.toca('ui-era', { v: 0.8 }); son.narra('era' + s.nivel, 1.2); cartel({ sup: `A los ${P.edad(vida.t)}`, tit: ERAS[s.nivel], txt: NARRA['era' + s.nivel], s, d: s.nivel === 2 ? 10.5 : 8 }); vibra(60); }
   else if (a.tipo === 'balance' && a.ev) { M.balance(a.ev); const p = a.ev[3] / (a.ev[2] || 1); a.abre = () => op.balance(a.ev); a.ver = 'Ver quién resistió'; if (p >= 0.2) { a.peso = 3; if (vida.sp.length && !vida.eventos.some((e) => !e.fin && !CATACLISMOS[e.tipo].don)) son.narra('calma', 0.6); } }
@@ -76,7 +82,8 @@ function cabecera(ahora) {
   const e = vida.eventos.filter((x) => x.tipo !== 'panspermia').pop(), E = $('evento'); E.hidden = !e; if (e) { E.className = CATACLISMOS[e.tipo].don ? 'don' : ''; $('ev-nom').textContent = CATACLISMOS[e.tipo].nombre + (e.muertas ? `: ${e.muertas} ${e.muertas === 1 ? 'extinción' : 'extinciones'}` : ''); $('ev-barra').style.transform = `scaleX(${Math.max(0, 1 - (vida.t - e.t) / e.dur)})`; }
 }
 let ant = 0;
-function bucle(n) { const dt = Math.min(0.1, (n - ant) / 1000 || 0); ant = n; if (listo && !document.hidden) { avanzar(dt); dirigir(dt); esc.cuadro(n, dt); cabecera(n); son.cuadro(dt, esc, vida); compas(dt); } requestAnimationFrame(bucle); }
+function bucle(n) { const dt = Math.min(0.1, (n - ant) / 1000 || 0); ant = n; if (listo && !document.hidden) { avanzar(dt); dirigir(dt); esc.cuadro(n, dt); cabecera(n); son.cuadro(dt, esc, vida); compas(dt); } else if (!listo && !document.hidden && vida && document.body.classList.contains('inicio')) { camIni ||= { ...esc.cam }; esc.cam.x += dt * 0.9; esc.cuadro(n, dt); } requestAnimationFrame(bucle); }
+let camIni = null; // detrás del título el planeta se mueve despacio
 
 // ——— Modo documental: una cámara que elige sola qué mirar ———
 const cine = { on: false, t: 0, n: 0, vistos: [], lugar: null, paisaje: false, turno: 0 };
@@ -110,10 +117,22 @@ const guia = {
   paso(dt) { if (this.i < 0 || tCartel || panel && this.i !== 1 && this.i !== 4) return; this.t += dt; if ((this.t > 1.2 && this.pasos[this.i][1]()) || this.t > 40) this.poner(this.i + 1); },
 };
 
+// ——— Foto: el mapa tal como se ve, con una leyenda al pie ———
+function foto() {
+  const d = Math.min(esc.d, 2), W = Math.round(esc.w * d), H = Math.round(esc.h * d), cv = document.createElement('canvas'), c = cv.getContext('2d'), R = esc.rel, s = esc.sigue?.s || esc.sel, marca = esc.marca; cv.width = W; cv.height = H;
+  esc.marca = null; if (R && !R.roto) { const f = R.fija; R.fija = d; R.medir(esc.w, esc.h, esc.d); esc.cuadro(performance.now(), 0); c.drawImage(R.cv, 0, 0, W, H); R.fija = f; R.medir(esc.w, esc.h, esc.d); } else esc.cuadro(performance.now(), 0); c.drawImage(esc.cv, 0, 0, W, H); esc.marca = marca;
+  c.scale(d, d); const w = esc.w, h = esc.h, g = c.createLinearGradient(0, h - 150, 0, h); g.addColorStop(0, 'rgba(7,23,26,0)'); g.addColorStop(1, 'rgba(7,23,26,.92)'); c.fillStyle = g; c.fillRect(0, h - 150, w, 150);
+  const tit = s ? s.nombre : ERAS[vida.era]; let l = 32; c.fillStyle = '#f3ecd8'; do c.font = `800 ${l}px Alegreya, Georgia, serif`; while (c.measureText(tit).width > w - 40 && --l > 15); c.fillText(tit, 20, h - 48); c.font = '17px "Alegreya Sans", sans-serif'; c.fillStyle = '#c3e065'; c.fillText(P.reloj(vida.t), 20, h - 22); c.textAlign = 'right'; c.fillStyle = '#f3ecd8'; c.font = '700 17px Alegreya, Georgia, serif'; c.fillText('Vivarium', w - 20, h - 22);
+  $('flash').classList.remove('on'); void $('flash').offsetWidth; $('flash').classList.add('on'); son.toca('ui-abre', { v: 0.5, ton: 1.5 }); vibra(20); M.x.fotos++;
+  const n = `vivarium-${vida.semilla}-${Date.now()}.jpg`, u = cv.toDataURL('image/jpeg', 0.92);
+  if (window.Movil?.foto) { const q = window.Movil.foto(u.slice(u.indexOf(',') + 1), n); if (q) aviso({ txt: q, tipo: 'don', peso: 3 }); } else { const a = document.createElement('a'); a.href = u; a.download = n; a.click(); aviso({ txt: 'Foto guardada en tus descargas.', peso: 2 }); }
+  return u;
+}
+
 // ——— Una vez por segundo: metas ———
 let tMeta = 0, ultSigue = null;
 function compas(dt) {
-  guia.paso(dt); if ((tMeta += dt) < 1) return; tMeta = 0; if (cine.on) M.x.cine++; else if (M.x.sigue < 30) { M.x.sigue = esc.sigue && esc.sigue === ultSigue ? M.x.sigue + 1 : 0; ultSigue = esc.sigue; }
+  guia.paso(dt); if ((tMeta += dt) < 1) return; tMeta = 0; if (cine.on) M.x.cine++; else if (M.x.noche < 20 && esc.noche > 0.7) M.x.noche++; if (vida.era >= 5 && !M.x.tipos.includes(vida.mundo.tipo)) M.x.tipos.push(vida.mundo.tipo); favoritas(); if (!cine.on && M.x.sigue < 30) { M.x.sigue = esc.sigue && esc.sigue === ultSigue ? M.x.sigue + 1 : 0; ultSigue = esc.sigue; }
   M.revisar(vida).forEach((m, i) => setTimeout(() => { son.toca('ui-logro', { v: 0.7 }); vibra([30, 50, 30]); aviso({ txt: m.d, tit: `Meta cumplida: ${m.n}`, tipo: 'logro', peso: 3, abre: () => op.panel('metas') }); }, i * 1400));
 }
 
@@ -133,20 +152,20 @@ function toque(x, y) {
 }
 
 // ——— Arranque ———
-function descubrir(nuevo) { listo = true; son.despertar(); $('velo').classList.add('no'); if (nuevo) origen(); if (!aj.guia) guia.poner(0); }
-function nacer(sem = (Math.random() * 1e6) | 0) { listo = false; vida = new Vida(sem); esc.poner(vida, true); vida.avisos.length = 0; listo = true; velocidad(3); guardar(); }
+function descubrir(nuevo) { listo = true; son.despertar(); $('velo').classList.add('no'); document.body.classList.remove('inicio'); if (camIni) { Object.assign(esc.cam, camIni); camIni = null; } if (nuevo) origen(); if (!aj.guia) guia.poner(0); }
+function nacer(sem = (Math.random() * 1e6) | 0, tipo) { listo = false; vida = new Vida(sem, null, tipo); esc.poner(vida, true); vida.avisos.length = 0; listo = true; velocidad(3); guardar(); }
 const conSonido = (e) => { son.despertar(); if (e.type === 'click' && e.target.closest?.('button') && !e.target.closest('.rejilla,.chip,.cat')) son.tic(); };
 async function arrancar() {
-  esc = new Escena($('mapa'), $('suelo')); esc.oir = (o) => { const [x, y] = esc.aPant(o.x, o.y); if (x > 0 && x < esc.w && y > 0 && y < esc.h) son.caza((x / esc.w) * 2 - 1, son.cerca || 0); }; gestos(); addEventListener('pointerup', conSonido); addEventListener('click', conSonido); $('b-cine').onclick = entrarCine; $('gu-no').onclick = () => guia.poner(99); addEventListener('resize', () => esc.medir()); document.querySelectorAll('#nav button').forEach((b) => { b.onclick = () => (panel?.n === b.dataset.p ? cerrar(true) : op.panel(b.dataset.p)); }); $('b-ajustes').onclick = () => (panel?.n === 'ajustes' ? cerrar(true) : op.panel('ajustes')); $('cierra').onclick = () => cerrar(false); $('ap-no').onclick = noApunta; $('sg-no').onclick = soltar;
+  esc = new Escena($('mapa'), $('suelo')); esc.diaNoche = aj.dia; esc.oir = (o) => { const [x, y] = esc.aPant(o.x, o.y); if (x > 0 && x < esc.w && y > 0 && y < esc.h) son.caza((x / esc.w) * 2 - 1, son.cerca || 0); }; gestos(); addEventListener('pointerup', conSonido); addEventListener('click', conSonido); $('b-cine').onclick = entrarCine; $('b-foto').onclick = foto; $('gu-no').onclick = () => guia.poner(99); addEventListener('resize', () => esc.medir()); document.querySelectorAll('#nav button').forEach((b) => { b.onclick = () => (panel?.n === b.dataset.p ? cerrar(true) : op.panel(b.dataset.p)); }); $('b-ajustes').onclick = () => (panel?.n === 'ajustes' ? cerrar(true) : op.panel('ajustes')); $('cierra').onclick = () => cerrar(false); $('ap-no').onclick = noApunta; $('sg-no').onclick = soltar;
   await espera(); const g = leer(CLAVE), sem = new URLSearchParams(location.search).get('semilla'); let hecho = false;
   if (g && !sem) try {
     vida = new Vida(g.g.semilla, g.g); esc.poner(vida, false); Object.assign(esc.cam, g.cam); esc.medir(); velocidad(aj.vel); const seg = (Date.now() - g.real) / 1000; hecho = true;
     if (aj.ausente && seg > 90 && aj.vel) { const ma = Math.min(40, seg * 0.001), a = { v: vida.nacidas, e: vida.extintas }, n = Math.ceil(ma / 0.3); let t = performance.now(); for (let i = 0; i < n; i++) { vida.paso(ma / n); if (performance.now() - t > 40) { $('velo-txt').textContent = `Mientras no estabas… ${P.edad(ma * (i + 1) / n)}`; await espera(); t = performance.now(); } }
-      const cat = vida.avisos.filter((x) => x.tipo === 'cataclismo'); vida.avisos.length = 0; esc.poner(vida, false); $('velo-txt').textContent = `Mientras no estabas pasaron ${P.edad(ma)}. Surgieron ${vida.nacidas - a.v} especies y se extinguieron ${vida.extintas - a.e}.${cat.length ? ' ' + cat[cat.length - 1].txt : ''}`; $('velo-b').hidden = false; $('velo-b').onclick = () => descubrir(); requestAnimationFrame(bucle); return; }
+      const cat = vida.avisos.filter((x) => x.tipo === 'cataclismo'); vida.avisos.length = 0; esc.poner(vida, false); $('velo-txt').textContent = `Mientras no estabas pasaron ${P.edad(ma)}. Surgieron ${vida.nacidas - a.v} especies y se extinguieron ${vida.extintas - a.e}.${cat.length ? ' ' + cat[cat.length - 1].txt : ''}`; $('velo-b').hidden = false; $('velo').classList.add('vivo'); document.body.classList.add('inicio'); $('velo-b').onclick = () => descubrir(); requestAnimationFrame(bucle); return; }
   } catch (e) { console.error(e); hecho = false; }
-  if (!hecho) { nacer(sem ? +sem : undefined); listo = false; $('velo-txt').textContent = 'Un planeta joven, veinte microbios y todo el tiempo del mundo. Obsérvalos, síguelos o ponlos a prueba.'; $('velo-b').hidden = false; $('velo-b').onclick = () => descubrir(true); } else descubrir();
+  if (!hecho) { nacer(sem ? +sem : undefined); listo = false; $('velo-txt').textContent = 'Un planeta joven, veinte microbios y todo el tiempo del mundo. Obsérvalos, síguelos o ponlos a prueba.'; $('velo-b').hidden = false; $('velo').classList.add('vivo'); document.body.classList.add('inicio'); $('velo-b').onclick = () => descubrir(true); } else descubrir();
   requestAnimationFrame(bucle);
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) guardar(); son.pausa(document.hidden); }); addEventListener('pagehide', guardar); setInterval(guardar, 30000);
-window.__v = { cuadro, get vida() { return vida; }, get esc() { return esc; }, op, toque, velocidad, son, M, cine, guia, entrarCine, salirCine, cartel };
+window.__v = { cuadro, get vida() { return vida; }, get esc() { return esc; }, op, toque, velocidad, son, M, cine, guia, entrarCine, salirCine, cartel, foto };
 arrancar();

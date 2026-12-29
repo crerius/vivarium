@@ -29,11 +29,17 @@ export const METAS = [
   { id: 'masiva', n: 'Extinción masiva', d: 'Un cataclismo acaba con la mitad de las especies', f: (v, x) => [x.peor, 50], u: '%' },
   { id: 'renacer', n: 'Volver a empezar', d: 'Recupera la diversidad perdida en una gran extinción', f: (v, x) => (x.debe ? [v.sp.length, x.debe] : [0, 1]) },
   { id: 'milmillones', n: 'Mil millones', d: 'Tu planeta cumple mil millones de años', f: (v) => [v.t, 1000], u: 'M' },
+  { id: 'foto', n: 'Para el recuerdo', d: 'Toma una foto de tu planeta', f: (v, x) => [x.fotos, 1] },
+  { id: 'padrino', n: 'Con el corazón', d: 'Haz favorita a una especie desde su ficha', f: (v, x) => [x.fav, 1] },
+  { id: 'bautizo', n: 'Bautizo', d: 'Ponle nombre a una especie surgida por mutación', f: (v, x) => [x.bautizo, 1] },
+  { id: 'fiel', n: 'Contra todo pronóstico', d: 'Una favorita sobrevive 100 millones de años desde que la elegiste', f: (v) => [maximo(v.sp, (s) => (s.fav ? v.t - s.favT : 0)), 100], u: 'M' },
+  { id: 'noche', n: 'Luces en la noche', d: 'Mira de cerca el planeta de noche durante 20 segundos', f: (v, x) => [x.noche, 20], u: 's' },
+  { id: 'mundos', n: 'Otros mundos', d: 'La vida sale del agua en tres tipos de planeta distintos', f: (v, x) => [x.tipos.length, 3] },
   { id: 'cine', n: 'Buena butaca', d: 'Mira el modo documental durante 3 minutos', f: (v, x) => [x.cine, 180], u: 's' },
 ];
 
 export class Metas {
-  constructor(datos) { this.hechas = datos?.hechas || {}; this.x = { fichas: 0, sigue: 0, lanzados: 0, peor: 0, debe: 0, cine: 0, ...datos?.x }; }
+  constructor(datos) { this.hechas = datos?.hechas || {}; this.x = { fichas: 0, sigue: 0, lanzados: 0, peor: 0, debe: 0, cine: 0, fav: 0, bautizo: 0, fotos: 0, noche: 0, tipos: [], ...datos?.x }; }
   datos() { return { hechas: this.hechas, x: this.x }; }
   // Un cataclismo terminó: [tipo, t, antes, muertas]
   balance([, , antes, muertas]) { if (antes < 20) return; const p = (muertas / antes) * 100; this.x.peor = Math.max(this.x.peor, Math.round(p)); if (p >= 35) this.x.debe = antes; }

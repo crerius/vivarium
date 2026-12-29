@@ -1,7 +1,7 @@
 // Motor evolutivo. Cada especie tiene una población por parcela; la selección,
 // la dispersión, la especiación y la extinción salen de la competencia por nichos.
 import { Azar } from './azar.js';
-import { Mundo, PW, PH, NP, MW, MH, CEL, BIOMAS, IB } from './mundo.js';
+import { Mundo, PW, PH, NP, MW, MH, CEL, BIOMAS, IB, PLANETAS } from './mundo.js';
 import { DISENADAS, REGLAS, GREMIOS, FORMA_NOMBRE } from './catalogo.js';
 import { CATACLISMOS, envolvente } from './cataclismos.js';
 import { mezcla, avivar } from './formas.js';
@@ -32,7 +32,7 @@ const ZONA = { abismo: 'el abismo', fumarola: 'las fumarolas', mar: 'el mar abie
 export const ERAS = [null, 'Era de los microbios', 'Era de las células complejas', 'Era de los primeros cuerpos', 'Era de los invertebrados', 'Era de los colonizadores', 'Era de los gigantes', 'Era moderna'];
 
 export class Vida {
-  constructor(semilla, g) {
+  constructor(semilla, g, tipo) {
     this.semilla = semilla >>> 0; this.r = new Azar(this.semilla ^ 0x51ed270b);
     this.t = 0; this.ox = 0; this.eventos = []; this.cronica = []; this.sp = []; this.todas = new Map();
     this.sigId = 1; this.era = 1; this.vistas = new Set(); this.extintas = 0; this.nacidas = 0; this.hist = []; this.pasoHist = 0.5; this.tHist = 0;
@@ -43,7 +43,7 @@ export class Vida {
     this.W = new Float32Array((MAXV + 60) * NP); this.Fi = new Float32Array((MAXV + 60) * NP);
     if (g) this.#cargar(g);
     else {
-      this.mundo = new Mundo(this.semilla); this.clima = this.#clima(); this.mundo.calcular(this.clima);
+      this.mundo = new Mundo(this.semilla, null, tipo); this.clima = this.#clima(); this.mundo.calcular(this.clima);
       for (const d of DISENADAS) if (d.nivel === 1) this.#sembrarBase(d);
       this.anotar('origen', `Aparecen los primeros ${this.sp.length} microbios en un planeta de roca desnuda y agua.`, null, 2);
       for (let i = 0; i < 6; i++) this.#ecologia(0.01);
@@ -170,7 +170,7 @@ export class Vida {
   #clima() {
     const c = { dT: 3 * Math.sin(this.t / 23 + this.semilla) + 1.8 * Math.sin(this.t / 6.1), mar: 0.025 * Math.sin(this.t / 31 + 2), hum: 0.04 * Math.sin(this.t / 17), luz: 1, ox: 0, mut: 1, uv: 0, anox: 0, fert: 0 };
     for (const e of this.eventos) { const k = envolvente((this.t - e.t) / e.dur) * e.fz, ef = CATACLISMOS[e.tipo].ef; for (const q in ef) c[q] += ef[q] * k; }
-    c.luz = Math.max(0.08, c.luz); c.anox = Math.min(1, c.anox); this.oxA = Math.max(0, this.ox + c.ox); return c;
+    const T = PLANETAS[this.mundo?.tipo || 'variado']; c.dT += T.dT; c.hum += T.hum; c.luz = Math.max(0.08, c.luz); c.anox = Math.min(1, c.anox); this.oxA = Math.max(0, this.ox + c.ox); return c;
   }
   lanzar(tipo, x, y, fz = 1, natural = false) {
     const C = CATACLISMOS[tipo], r = this.r, e = { tipo, t: this.t, dur: C.dur * r.entre(0.85, 1.2), fz, x, y, natural, antes: this.sp.length, muertas: 0 }; let lugar = '';
@@ -292,7 +292,7 @@ export class Vida {
     this.anotar('muere', `Se extingue ${s.nombre} por ${s.causa}.`, s.id, s.base >= 0 ? 1 : 0);
     if (!this.sp.length) this.anotar('fin', 'No queda nada vivo. Siembra una semilla de vida para volver a empezar.', null, 3);
   }
-  #podar() { const hay = new Set(); for (const s of this.todas.values()) hay.add(s.padre); let n = 0; for (const [id, s] of this.todas) if (s.muere !== null && s.base < 0 && !hay.has(id) && s.muere - s.nace < 12) { this.todas.delete(id); if (++n > 500) break; } if (n < 100) for (const [id, s] of this.todas) if (s.muere !== null && s.base < 0 && !hay.has(id)) { this.todas.delete(id); if (++n > 300) break; } }
+  #podar() { const hay = new Set(); for (const s of this.todas.values()) hay.add(s.padre); let n = 0; for (const [id, s] of this.todas) if (s.muere !== null && s.base < 0 && !s.fav && !s.propio && !hay.has(id) && s.muere - s.nace < 12) { this.todas.delete(id); if (++n > 500) break; } if (n < 100) for (const [id, s] of this.todas) if (s.muere !== null && s.base < 0 && !s.fav && !s.propio && !hay.has(id)) { this.todas.delete(id); if (++n > 300) break; } }
 
   // ——— Guardado ———
   guardar() {

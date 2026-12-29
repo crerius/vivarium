@@ -1,7 +1,7 @@
 // Contenido de los paneles
 import { mezcla } from './formas.js';
 import { retratar, CUADROS } from './modelos3d.js';
-import { BIOMAS, NP, PW } from './mundo.js';
+import { BIOMAS, NP, PW, MW, MH, Mundo, PLANETAS } from './mundo.js';
 import { DISENADAS, GREMIO_NOMBRE, NIVELES, FORMA_NOMBRE } from './catalogo.js';
 import { CATACLISMOS } from './cataclismos.js';
 import { ERAS } from './vida.js';
@@ -17,6 +17,7 @@ export function talla(t) { // log10 de gramos → longitud aproximada y masa
   return m < 1 ? `${nf(m * 1000, m < 0.01 ? 1 : 0)} mg` : m < 1000 ? `${nf(m, m < 10 ? 1 : 0)} g` : m < 1e6 ? `${nf(m / 1000, m < 1e4 ? 1 : 0)} kg` : `${nf(m / 1e6, m < 1e7 ? 1 : 0)} toneladas`;
 }
 function poblacion(s) { const n = s.total * 10 ** (15.5 - (s.tam + 13) * 0.55); const e = [[1e18, 'trillones'], [1e12, 'billones'], [1e6, 'millones']].find(([v]) => n >= v); return e ? `${nf(n / e[0], n / e[0] < 10 ? 1 : 0)} ${e[1]}` : nf(Math.round(n / 100) * 100); }
+const CORAZON = '<svg class="cor" viewBox="0 0 24 24"><path d="M12 20.500C5 15.500 2.500 12 2.500 8.300 2.500 5.500 4.600 3.500 7.200 3.500c2 0 3.700 1.100 4.800 3 1.100-1.900 2.800-3 4.800-3 2.600 0 4.700 2 4.700 4.800 0 3.700-2.500 7.200-9.500 12.200z"/></svg>';
 const retrato = (cv, s, px, t = 0.2) => retratar(cv, s, px, Math.floor(t * CUADROS) % CUADROS);
 const fondoDe = (s) => { let b = 0; for (let i = 0; i < 13; i++) if (s.afin[i] > s.afin[b]) b = i; const c = BIOMAS[b].color; return `rgb(${c.map((v) => Math.round(v * 0.62 + 40)).join()})`; };
 const tendencia = (s) => { const h = s.hist, a = h[Math.max(0, h.length - 6)]; if (!a || h.length < 3) return 0; const k = s.total / (a[1] || 1); return k > 1.12 ? 1 : k < 0.88 ? -1 : 0; };
@@ -26,9 +27,9 @@ export function especies(op, v, tab = 'vivas') {
   const r = el(`<div><h2>Especies</h2><div class="pest"></div><div class="rejilla"></div></div>`), P = r.querySelector('.pest'), G = r.querySelector('.rejilla');
   const ext = [...v.todas.values()].filter((s) => s.muere !== null).sort((a, b) => b.muere - a.muere);
   for (const [k, t] of [['vivas', `Vivas ${v.sp.length}`], ['cien', `Colección ${v.vistas.size}/100`], ['ext', `Extintas ${v.extintas}`]]) { const b = el(`<button class="${k === tab ? 'on' : ''}">${t}</button>`); b.onclick = () => op.panel('especies', k); P.append(b); }
-  const pinta = (s, sub, falta, fn) => { const b = el(`<button class="${falta ? 'falta' : ''}"><canvas></canvas><span></span><small></small></button>`); b.children[1].textContent = falta ? 'Sin descubrir' : s.nombre; b.children[2].textContent = sub; b.onclick = fn; cola.push([b.firstChild, s]); return b; }, cola = [];
+  const pinta = (s, sub, falta, fn) => { const b = el(`<button class="${falta ? 'falta' : ''}"><canvas></canvas><span></span><small></small></button>`); b.children[1].textContent = falta ? 'Sin descubrir' : s.nombre; b.children[2].textContent = sub; b.onclick = fn; cola.push([b.firstChild, s]); if (s.fav) b.insertAdjacentHTML('beforeend', CORAZON); return b; }, cola = [];
   if (tab === 'cien') { const por = new Map(); for (const s of v.todas.values()) if (s.base >= 0 && !por.has(s.base)) por.set(s.base, s); for (const d of DISENADAS) { const s = por.get(d.base), hay = v.vistas.has(d.base); G.append(pinta(s || d, hay ? (s && s.muere === null ? 'viva' : 'extinta') : ERAS[d.nivel].replace('Era de los ', '').replace('Era de las ', '').replace('Era ', ''), !hay, () => (s ? op.especie(s) : op.pista(d)))); } }
-  else { const l = tab === 'vivas' ? [...v.sp].sort((a, b) => b.nivel - a.nivel || b.tam - a.tam) : ext.slice(0, 160); for (const s of l) { const q = tendencia(s); G.append(pinta(s, tab === 'vivas' ? (q > 0 ? 'en aumento' : q < 0 ? 'en declive' : FORMA_NOMBRE[s.forma]) : `duró ${corto(s.muere - s.nace)}`, false, () => op.especie(s))); } if (!l.length) G.replaceWith(el(`<p class="tenue">${tab === 'ext' ? 'Todavía no se ha extinguido nadie.' : 'No queda nada vivo. Usa «Semilla de vida» en Cataclismos.'}</p>`)); }
+  else { const l = tab === 'vivas' ? [...v.sp].sort((a, b) => !!b.fav - !!a.fav || b.nivel - a.nivel || b.tam - a.tam) : ext.slice(0, 160); for (const s of l) { const q = tendencia(s); G.append(pinta(s, tab === 'vivas' ? (q > 0 ? 'en aumento' : q < 0 ? 'en declive' : FORMA_NOMBRE[s.forma]) : `duró ${corto(s.muere - s.nace)}`, false, () => op.especie(s))); } if (!l.length) G.replaceWith(el(`<p class="tenue">${tab === 'ext' ? 'Todavía no se ha extinguido nadie.' : 'No queda nada vivo. Usa «Semilla de vida» en Cataclismos.'}</p>`)); }
   const paso = () => { for (let i = 0; i < 8 && cola.length; i++) { const [c, s] = cola.shift(); retrato(c, s, 88); } if (cola.length && (r.isConnected || !paso.ya)) requestAnimationFrame(paso); paso.ya = 1; }; requestAnimationFrame(paso); return r;
 }
 
@@ -41,7 +42,8 @@ export function especie(op, v, s) {
   E.textContent = !viva ? `Extinta hace ${edad(v.t - s.muere)}, por ${s.causa}` : est > 0.25 ? 'Lucha por sobrevivir al cataclismo' : q < 0 ? 'En declive' : q > 0 ? 'En aumento' : 'Estable'; if (!viva || est > 0.25 || q < 0) E.classList.add('mal');
   const bi = [...s.afin].map((a, i) => [a, i]).filter(([a]) => a > 0.08).sort((a, b) => b[0] - a[0]);
   $('.desc').textContent = s.desc || `${GREMIO_NOMBRE[s.gremio]} que surgió por mutación${v.todas.get(s.padre) ? ' de ' + v.todas.get(s.padre).nombre : ''}. ${s.vel > 0.6 ? 'Es veloz' : s.def > 0.6 ? 'Está bien protegido contra depredadores' : s.fert > 0.65 ? 'Se reproduce muy rápido' : 'Se especializa'}${s.vel > 0.6 || s.def > 0.6 || s.fert > 0.65 ? ' y vive' : ''} en ${bi.slice(0, 2).map(([, i]) => BIOMAS[i].nombre.toLowerCase()).join(' y ') || 'refugios aislados'}.`;
-  if (viva) { const a = el('<button class="boton">Seguir en el mapa</button>'); a.onclick = () => op.seguir(s); const b = el('<button class="boton b">Ver territorio</button>'); b.onclick = () => op.territorio(s); $('.acc').append(a, b); }
+  if (viva) { const a = el('<button class="boton">Seguir en el mapa</button>'); a.onclick = () => op.seguir(s); const b = el('<button class="boton b">Ver territorio</button>'); b.onclick = () => op.territorio(s); const f = el(`<button class="boton b fav" aria-pressed="${!!s.fav}">${CORAZON}<span></span></button>`), tx = () => { f.setAttribute('aria-pressed', !!s.fav); f.lastChild.textContent = s.fav ? 'Es tu favorita' : 'Hacerla favorita'; }; tx(); f.onclick = () => { op.favorita(s); tx(); }; $('.acc').append(a, b, f);
+    if (s.base < 0) { const n = el('<button class="boton b">Ponerle nombre</button>'); n.onclick = () => { const F = el('<form class="nombra"><input maxlength="28" autocomplete="off" aria-label="Nombre de la especie"><button class="boton">Guardar</button></form>'), i = F.firstChild; i.value = s.nombre; F.onsubmit = (e) => { e.preventDefault(); const t = i.value.replace(/\s+/g, ' ').trim(); if (t) { op.nombrar(s, t); $('h2').textContent = s.nombre; } F.replaceWith(n); }; n.replaceWith(F); i.focus(); i.select(); }; $('.acc').append(n); } }
   const D = [['Alimento', GREMIO_NOMBRE[s.gremio]], ['Clase', `${FORMA_NOMBRE[s.forma]}, nivel ${s.nivel}: ${NIVELES[s.nivel].toLowerCase()}`], ['Tamaño', talla(s.tam)], ...(viva ? [['Individuos', poblacion(s)]] : []), [viva ? 'Antigüedad' : 'Duró', edad((viva ? v.t : s.muere) - s.nace)], ['Especies hijas', s.hijos]]; for (const [k, x] of D) $('.datos').append(el(`<dt>${k}</dt>`), el(`<dd>${x}</dd>`));
   for (const [a, i] of bi) $('.bio').append(el(`<div class="barra" style="--v:${Math.round(a * 100)}%;--c:rgb(${BIOMAS[i].color.map((c) => Math.round(c * 0.75 + 64)).join()})"><span>${BIOMAS[i].nombre}</span><i></i></div>`));
   const pc = (t) => Math.max(0, Math.min(100, ((t + 30) / 95) * 100)), a = s.temp - s.tol, b = s.temp + s.tol, T = $('.termo'); T.querySelector('.q').style.cssText = `left:${pc(a)}%;width:${pc(b) - pc(a)}%`; for (const t of [a, b]) T.append(el(`<span style="left:${Math.max(5, Math.min(95, pc(t)))}%">${Math.round(t)} °C</span>`));
@@ -98,9 +100,10 @@ export function ajustes(op, v, aj) {
   fila('El tiempo sigue sin ti', 'Al volver, habrán pasado mil años por cada segundo de ausencia', aj.ausente, (x) => op.ajuste('ausente', x));
   fila('Avisos de especies nuevas', 'Mensajes sobre el mapa cuando algo nace o se extingue', aj.avisos, (x) => op.ajuste('avisos', x));
   const son = el('<div class="sonido"><h3>Sonido</h3></div>'); for (const [k, t] of [['musica', 'Música'], ['efectos', 'Ambiente y efectos'], ['voz', 'Narrador']]) { const f = el(`<label class="desliza"><span>${t}</span><input type="range" min="0" max="1" step="0.05" value="${aj[k]}" aria-label="${t}"></label>`), i = f.querySelector('input'), p = () => i.style.setProperty('--v', i.value * 100 + '%'); p(); i.oninput = () => { p(); op.ajuste(k, +i.value); }; i.onchange = () => op.prueba(k); son.append(f); } r.querySelector('h2').after(son);
+  fila('Día y noche', 'La luz cambia cuando miras de cerca', aj.dia, (x) => op.ajuste('dia', x));
   fila('Vibración', 'El teléfono vibra con los cataclismos y los logros', aj.vibra, (x) => op.ajuste('vibra', x));
   const g = el('<button class="boton b" style="margin-top:16px">Ver la guía otra vez</button>'); g.onclick = () => op.guia(); r.append(g);
-  r.append(el(`<p class="tenue" style="margin:16px 0">Planeta número ${v.semilla}. Han surgido ${nf(v.nacidas)} especies y se han extinguido ${nf(v.extintas)}.</p>`)); const b = el('<button class="boton r">Crear otro planeta</button>'); let seg = false; b.onclick = () => { if (!seg) { seg = true; b.textContent = 'Se borrará este planeta. Toca de nuevo para confirmar'; setTimeout(() => { seg = false; b.textContent = 'Crear otro planeta'; }, 4500); } else op.nuevo(); }; r.append(b); return r;
+  r.append(el(`<p class="tenue" style="margin:16px 0">Planeta número ${v.semilla}, ${PLANETAS[v.mundo.tipo].nombre.toLowerCase()}. Han surgido ${nf(v.nacidas)} especies y se han extinguido ${nf(v.extintas)}.</p>`)); const b = el('<button class="boton r">Crear otro planeta</button>'); b.onclick = () => op.planetas(); r.append(b); return r;
 }
 
 export function metas(op, v, M) {
@@ -121,3 +124,14 @@ export function balance(op, v, ev) {
 
 // Una frase corta para el modo documental
 export function frase(v, s) { if (s.desc) return s.desc; const p = v.todas.get(s.padre), a = v.t - s.nace; return `${GREMIO_NOMBRE[s.gremio]}${p ? `, desciende de ${p.nombre}` : ''}. ${a < 1 ? 'Acaba de aparecer' : `Lleva ${edad(a)} en el planeta`} y ${tendencia(s) < 0 ? 'cada vez quedan menos' : tendencia(s) > 0 ? 'su población crece' : 'se mantiene estable'}.`; }
+
+// Elegir planeta: cada tarjeta enseña el mapa que de verdad se va a crear
+export function planetas(op, v) {
+  const r = el('<div><h2>Elige tu próximo planeta</h2><p class="tenue">Al crearlo se borra el planeta actual. Tus metas se conservan.</p><div class="mundos"></div><button class="boton b">Mostrar otros mapas</button></div>'), G = r.querySelector('.mundos'); let turno = 0;
+  const llena = () => {
+    const yo = ++turno, cola = []; G.replaceChildren();
+    for (const [id, T] of Object.entries(PLANETAS)) { const sem = (Math.random() * 1e6) | 0, b = el(`<button><canvas width="${MW}" height="${MH}"></canvas><b>${T.nombre}</b><span>${T.d}</span></button>`); let seg = false; const s = b.querySelector('span'); b.onclick = () => { if (seg) return op.nuevo(sem, id); seg = true; b.classList.add('seg'); s.textContent = 'Toca otra vez para crear este planeta y borrar el actual.'; setTimeout(() => { seg = false; b.classList.remove('seg'); s.textContent = T.d; }, 5000); }; G.append(b); cola.push([b.firstChild, sem, id, T]); }
+    const paso = () => { if (yo !== turno || !cola.length || (!r.isConnected && paso.ya)) return; paso.ya = r.isConnected; const [cv, sem, id, T] = cola.shift(), m = new Mundo(sem, null, id), i = new ImageData(MW, MH); m.calcular({ dT: T.dT, mar: 0, hum: T.hum }); m.pintar(i.data, new Float32Array(NP).fill(0.8), new Float32Array(NP).fill(0.15)); cv.getContext('2d').putImageData(i, 0, 0); cv.classList.add('on'); setTimeout(paso, 30); }; setTimeout(paso, 60);
+  };
+  r.querySelector('.boton').onclick = llena; llena(); return r;
+}

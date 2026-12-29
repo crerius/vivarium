@@ -5,7 +5,7 @@ import { fbm } from './azar.js';
 const B = 4, AN = MW + B * 2, NC = MW * MH, CH = 12, LN = 512;
 const VS = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
 const FS = `precision highp float;
-uniform sampler2D A,B,C,N,M;uniform vec2 cam,res;uniform float cpp,t,cen,lej;
+uniform sampler2D A,B,C,N,M;uniform vec2 cam,res;uniform float cpp,t,cen,lej,cer,noc,oca;
 vec2 uv(vec2 p){return vec2((mod(p.x,${MW}.)+${B}.)/${AN}.,clamp(p.y,.5,${MH}.-.5)/${MH}.);}
 float ha(vec2 p){vec4 s=texture2D(A,uv(p));return (s.r+s.g/255.)*2.8-1.2;}
 // Interpolación bicúbica con cuatro lecturas: quita los escalones de la cuadrícula
@@ -27,8 +27,9 @@ void main(){
   vec4 a=texture2D(N,p/8.+vec2(t*.011,t*.006)),b=texture2D(N,p/6.-vec2(t*.008,-t*.012));
   float ca=smoothstep(.09,0.,abs(a.r-b.r));col+=vec3(.20,.25,.20)*ca*exp(-d*11.)*(1.-lej*.6);
   vec2 on=(a.gb+b.gb-1.);vec3 no=normalize(vec3(on*1.5,1.));float es=pow(max(dot(no,normalize(sol+vec3(0.,0.,1.))),0.),46.);col+=vec3(.75,.9,.92)*es*.13*(1.-lej*.5);col*=1.+on.x*.16;
-  float ho=smoothstep(.45,.75,calor)*smoothstep(.05,.2,d);col=mix(col,vec3(.13,.08,.12)*(.7+n2.r),ho*.8);col+=vec3(1.,.38,.12)*grieta*ho*.75;
+  float ho=smoothstep(.45,.75,calor)*smoothstep(.05,.2,d);col=mix(col,vec3(.13,.08,.12)*(.7+n2.r),ho*.8);col+=vec3(1.,.38,.12)*grieta*ho*(.75+noc*1.6);
   float ol=sin(d*105.-t*1.1+n1.r*16.+n2.r*5.)*.5+.5,es2=smoothstep(.085,.0,d)*smoothstep(.72,.98,ol)*.55+smoothstep(.02,.004,d+(n3.r-.5)*.012)*.75;col=mix(col,vec3(.93,.98,.96),es2*(.5+.5*n2.r+.2));
+  if(cer>0.){vec4 pi=texture2D(M,p/8.+.2);float st=smoothstep(.55,.63,pi.r)*step(.6,pi.a)*exp(-d*9.)*cer;col*=1.+st*(.35*(pi.b-pi.g)-.12);}
  }else{
   float e=max(h,0.);col=col4.rgb;vec2 nd=-dh*(4.2+1.2*smoothstep(.4,.9,e))*(.55+.45*lej);
   col*=.84+.32*n2.r;col+=(n3.r-.5)*.09;
@@ -40,11 +41,22 @@ void main(){
   float pa=col4.a*(1.-playa),po=smoothstep(.50,.42,n1.a*.55+n2.r*.45+(1.-pa)*.35);
   float ni=max(smoothstep(.80,.90,e+(n1.a-.5)*.16+(n2.r-.5)*.07),hielo);vec3 nie=mix(vec3(.80,.89,.95),vec3(.97,.99,1.),n2.r*.7+.3);float gr=smoothstep(.10,.0,veta)*hielo*(1.-smoothstep(.0,.3,h));nie=mix(nie,vec3(.45,.70,.82),gr*.6);
   col=mix(col,vec3(.17,.13,.14)*(.65+.8*n3.r),calor*(1.-ni));col=mix(col,nie,ni);nd*=1.-ni*.55;
+  if(cer>0.){ // De cerca: hierba que se mece, flores, piedras y nieve que brilla
+   float vd=smoothstep(.0,.09,col4.g-col4.r)*(1.-playa)*(1.-ni)*(1.-ro*.8)*(1.-calor)*cer,vi=sin(t*1.4+p.x*.7+n1.r*9.)*.035;
+   float he=texture2D(N,vec2(p.x/1.15+vi+n3.a*.05,p.y/5.5)).r,h2=texture2D(N,vec2(p.x/.8-vi+.4,p.y/3.6+.3)).a;he=smoothstep(.40,.66,max(he,h2*.96));
+   col*=1.+vd*(he*.62-.30);col.g+=vd*he*.035;
+   vec4 fl=texture2D(M,p/5.5+.11);float ff=smoothstep(.72,.80,fl.r)*step(.90,fl.a)*vd*(1.-bo)*step(.48,n1.a);col=mix(col,fl.a>.97?vec3(.98,.95,.86):fl.a>.935?vec3(.98,.80,.25):vec3(.86,.45,.72),ff);
+   vec4 pi=texture2D(M,p/7.+.53);float su=(1.-ni)*(1.-min(1.,vd*1.3))*(1.-playa*.6)*cer,st=smoothstep(.56,.62,pi.r)*step(.66+.2*n1.r,pi.a)*su;
+   col=mix(col,mix(col,vec3(.52,.47,.43),.45)*(.72+.5*pi.r),st);nd=mix(nd,-(pi.gb-.5)*3.6,st);
+   vec4 k1=texture2D(N,p/1.7);nd+=(k1.gb-.5)*.42*cer*(su*.8+ni*.5);
+   float br=texture2D(N,p*1.9).a*texture2D(N,p*2.7+.3).r;col+=ni*cer*smoothstep(.50,.62,br)*(.5+.5*sin(t*2.3+n3.r*40.))*.35;
+  }
   vec3 no=normalize(vec3(nd,1.));float lu=dot(no,sol);col*=mix(vec3(.52,.58,.74),vec3(1.16,1.12,1.03),clamp(lu*1.12,0.,1.15));
   if(po>0.){vec3 ag=mix(vec3(.10,.27,.25),vec3(.22,.42,.36),n3.r);float br=pow(max(texture2D(N,p/6.+t*.006).r,0.),6.);col=mix(col,ag+br*.7,po*.85);}
-  col+=vec3(1.,.40,.10)*grieta*calor*(1.-ni)*1.05;
+  col+=vec3(1.,.40,.10)*grieta*calor*(1.-ni)*(1.05+noc*2.2);
  }
  col=mix(col,vec3(.17,.14,.14)+dot(col,vec3(.3,.5,.2))*.42,cen*.6);
+ col*=mix(vec3(1.),vec3(1.13,.90,.74),oca);col*=mix(vec3(1.),vec3(.27,.36,.60),noc);
  float l=dot(col,vec3(.3,.59,.11));col=mix(vec3(l),col,1.10);gl_FragColor=vec4(clamp(col,0.,1.),1.);}`;
 
 export class Relieve {
@@ -53,7 +65,7 @@ export class Relieve {
     if (g.getShaderPrecisionFormat(g.FRAGMENT_SHADER, g.HIGH_FLOAT).precision < 20) throw new Error('sin precisión');
     const sh = (t, s) => { const o = g.createShader(t); g.shaderSource(o, s); g.compileShader(o); if (!g.getShaderParameter(o, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(o)); return o; }, p = g.createProgram(); g.attachShader(p, sh(g.VERTEX_SHADER, VS)); g.attachShader(p, sh(g.FRAGMENT_SHADER, FS)); g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) throw new Error('no enlaza'); g.useProgram(p);
     g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW); const a = g.getAttribLocation(p, 'a'); g.enableVertexAttribArray(a); g.vertexAttribPointer(a, 2, g.FLOAT, false, 0, 0);
-    this.u = {}; for (const n of ['cam', 'res', 'cpp', 't', 'cen', 'lej']) this.u[n] = g.getUniformLocation(p, n); ['A', 'B', 'C', 'N', 'M'].forEach((n, i) => g.uniform1i(g.getUniformLocation(p, n), i));
+    this.u = {}; for (const n of ['cam', 'res', 'cpp', 't', 'cen', 'lej', 'cer', 'noc', 'oca']) this.u[n] = g.getUniformLocation(p, n); ['A', 'B', 'C', 'N', 'M'].forEach((n, i) => g.uniform1i(g.getUniformLocation(p, n), i));
     g.pixelStorei(g.UNPACK_ALIGNMENT, 1); this.tx = [0, 1, 2].map((i) => this.#tex(i, false)); this.buf = [0, 1, 2].map(() => new Uint8Array(AN * MH * 4)); this.meta = new Float32Array(NC * CH); this.act = new Float32Array(NC * CH); this.k = 1; this.tS = 0; this.lleno = false;
     this.#tex(3, true); this.#sube(3, LN, LN, ruidoTex(), true); this.#tex(4, true); this.#sube(4, LN, LN, copasTex(), true); this.esc = 1; this.ms = 16; this.tA = 0;
     cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.roto = true; });
@@ -70,10 +82,10 @@ export class Relieve {
     for (let y = 0; y < MH; y++) for (let x = -B; x < MW + B; x++) { let i = (y * MW + ((x + MW) % MW)) * CH, o = (y * AN + x + B) * 4; const h = act[i] * 255, hi = h | 0; a[o] = hi; a[o + 1] = (h - hi) * 255; a[o + 2] = act[i + 1]; a[o + 3] = act[i + 2]; b[o] = act[i + 3]; b[o + 1] = act[i + 4]; b[o + 2] = act[i + 5]; b[o + 3] = act[i + 6]; c[o] = act[i + 7]; c[o + 1] = act[i + 8]; c[o + 2] = act[i + 9]; c[o + 3] = act[i + 10]; }
     for (let i = 0; i < 3; i++) this.#sube(i, AN, MH, buf[i], false);
   }
-  pintar(cam, t, dt, ceniza, sx, sy) {
+  pintar(cam, t, dt, ceniza, sx, sy, luz) {
     // Si el teléfono va justo, baja la nitidez del terreno en vez de trabarse
     if (dt > 0 && dt < 0.2 && !this.fija) { this.ms += (dt * 1000 - this.ms) * 0.03; this.tA += dt; if (this.tA > 3) { this.tA = 0; if (this.ms > 25 && this.esc > 0.5) { this.esc *= 0.8; this.#lado(); } } }
-    this.#avanza(dt); const { g, u } = this; g.uniform2f(u.cam, cam.x - sx / cam.z, cam.y - sy / cam.z); g.uniform2f(u.res, this.cv.width, this.cv.height); g.uniform1f(u.cpp, 1 / (cam.z * this.e)); g.uniform1f(u.t, t % 9000); g.uniform1f(u.cen, ceniza); g.uniform1f(u.lej, Math.max(0, Math.min(1, 1.35 - cam.z / 9))); g.drawArrays(g.TRIANGLES, 0, 3);
+    this.#avanza(dt); const { g, u } = this; g.uniform2f(u.cam, cam.x - sx / cam.z, cam.y - sy / cam.z); g.uniform2f(u.res, this.cv.width, this.cv.height); g.uniform1f(u.cpp, 1 / (cam.z * this.e)); g.uniform1f(u.t, t % 9000); g.uniform1f(u.cen, ceniza); g.uniform1f(u.lej, Math.max(0, Math.min(1, 1.35 - cam.z / 9))); g.uniform1f(u.cer, this.esc > 0.6 || this.fija ? Math.max(0, Math.min(1, (cam.z - 9) / 8)) : 0); g.uniform1f(u.noc, luz.noche); g.uniform1f(u.oca, luz.ocaso); g.drawArrays(g.TRIANGLES, 0, 3);
   }
 }
 const mayor = (v) => Math.max(0, Math.min(255, v));

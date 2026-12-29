@@ -40,3 +40,14 @@ test('las metas empiezan sin cumplir, se cumplen una vez y se conservan', () => 
 test('tras una gran extinción la meta de recuperarse exige volver al número anterior', () => {
   const M = new Metas(), v = { sp: { length: 50 } }, m = METAS.find((q) => q.id === 'renacer'); assert.equal(M.avance(m, v), 0); M.balance(['meteorito', 1, 100, 60]); assert.equal(M.x.peor, 60); assert.equal(M.avance(m, v), 0.5); v.sp.length = 100; assert.equal(M.avance(m, v), 1);
 });
+
+test('cada tipo de planeta se crea, se distingue y se conserva al guardar', async () => {
+  const { PLANETAS, BIOMAS, Mundo } = await import('../src/mundo.js'), tierra = (v) => v.mundo.pBio.reduce((n, b) => n + (BIOMAS[b].agua < 1 ? 1 : 0), 0), T = {}, V = {};
+  for (const id in PLANETAS) { const v = V[id] = new Vida(21, null, id); assert.equal(v.mundo.tipo, id); assert.ok(v.sp.length > 5, id); T[id] = v.mundo.pTem.reduce((a, b) => a + b) / 864; const c = new Vida(21, JSON.parse(JSON.stringify(v.guardar()))); assert.equal(c.mundo.tipo, id); assert.deepEqual([...c.mundo.pBio], [...v.mundo.pBio]); }
+  assert.ok(tierra(V.oceano) < tierra(V.variado) * 0.6); assert.ok(T.helado < T.variado - 5 && T.ardiente > T.variado + 3);
+  assert.equal(new Mundo(3, { cratones: V.variado.mundo.cratones, calientes: [], marcas: [] }).tipo, 'variado');
+});
+
+test('una favorita y su nombre propio sobreviven al guardado', () => {
+  const v = new Vida(5); for (let i = 0; i < 20; i++) v.paso(0.8); const s = v.sp[0]; s.fav = true; s.favT = v.t; s.nombre = 'Lola'; const c = new Vida(5, JSON.parse(JSON.stringify(v.guardar()))).todas.get(s.id); assert.equal(c.nombre, 'Lola'); assert.equal(c.fav, true); assert.equal(c.favT, s.favT);
+});

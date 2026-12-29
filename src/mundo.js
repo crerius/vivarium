@@ -25,30 +25,41 @@ const ARENA = [222, 200, 150];
 const YERMO = [[150, 118, 92], [176, 138, 104], [128, 104, 90]];
 const { abismo, fumarola, mar, costa, pantano, selva, bosque, pradera, desierto, tundra, montana, hielo, volcan } = IB;
 
+// Tipos de planeta: grandes y chicos (cantidad y radio de los continentes), altura del fondo, temperatura, humedad y focos volcánicos
+export const PLANETAS = {
+  variado: { nombre: 'Variado', d: 'Un poco de todo: varios continentes y todos los climas.', g: [4, 40, 54], c: [5, 19, 32], fondo: 0, dT: 0, hum: 0, vol: 13 },
+  pangea: { nombre: 'Supercontinente', d: 'Toda la tierra empieza unida y se irá partiendo.', g: [6, 38, 50], c: [2, 16, 24], fondo: -0.05, dT: 1, hum: -0.02, vol: 11, junto: 0.4 },
+  islas: { nombre: 'Archipiélago', d: 'Cientos de costas y linajes aislados en cada isla.', g: [0, 0, 0], c: [17, 13, 23], fondo: 0.05, dT: 2, hum: 0.08, vol: 18 },
+  oceano: { nombre: 'Mundo oceánico', d: 'Casi todo es mar. Salir del agua será una hazaña.', g: [1, 28, 34], c: [5, 14, 21], fondo: -0.04, dT: 1, hum: 0.06, vol: 17 },
+  helado: { nombre: 'Mundo helado', d: 'Hielo hasta media latitud y un cinturón verde estrecho.', g: [4, 38, 50], c: [5, 18, 30], fondo: 0, dT: -9, hum: 0, vol: 17 },
+  ardiente: { nombre: 'Mundo ardiente', d: 'Desiertos enormes, volcanes y mares calientes.', g: [5, 40, 54], c: [5, 20, 32], fondo: 0.02, dT: 7, hum: -0.14, vol: 26 },
+};
+
 export class Mundo {
-  constructor(semilla, guardado) {
+  constructor(semilla, guardado, tipo = 'variado') {
+    this.tipo = PLANETAS[guardado?.tipo ?? tipo] ? guardado?.tipo ?? tipo : 'variado'; const T = PLANETAS[this.tipo], cuantos = T.g[0] + T.c[0];
     this.semilla = semilla >>> 0;
     const r = new Azar(this.semilla ^ 0x9e3779b9);
     if (guardado) Object.assign(this, guardado);
     else {
-      this.cratones = Array.from({ length: 9 }, (_, i) => ({
-        x: ((i + r.entre(-0.4, 0.4)) / 9 * MW * 2.3) % MW, y: MH * r.entre(0.16, 0.84),
-        vx: r.entre(0.1, 0.42) * (r.pasa(0.5) ? 1 : -1), vy: r.entre(-0.13, 0.13), R: i < 4 ? r.entre(40, 54) : r.entre(19, 32), s: r.ent(1e6),
+      this.cratones = Array.from({ length: cuantos }, (_, i) => ({
+        x: T.junto ? (MW * (0.5 + r.entre(-T.junto, T.junto) * 0.5) + MW) % MW : ((i + r.entre(-0.4, 0.4)) / cuantos * MW * 2.3) % MW, y: MH * r.entre(0.16, 0.84),
+        vx: r.entre(0.1, 0.42) * (r.pasa(0.5) ? 1 : -1), vy: r.entre(-0.13, 0.13), R: i < T.g[0] ? r.entre(T.g[1], T.g[2]) : r.entre(T.c[1], T.c[2]), s: r.ent(1e6),
       }));
-      this.calientes = Array.from({ length: 13 }, () => ({ x: r.entre(0, MW), y: r.entre(MH * 0.08, MH * 0.92), r: r.entre(5, 8.5) }));
+      this.calientes = Array.from({ length: T.vol }, () => ({ x: r.entre(0, MW), y: r.entre(MH * 0.08, MH * 0.92), r: r.entre(5, 8.5) }));
       this.marcas = []; // cráteres y volcanes nuevos
     }
     this.locales = this.cratones.map((c) => this.#relieveLocal(c));
     this.fondo = new Float32Array(NC); this.rugoso = new Float32Array(NC);
     for (let y = 0, i = 0; y < MH; y++) for (let x = 0; x < MW; x++, i++) {
-      this.fondo[i] = -0.86 + fbm(x / 24, y / 24, this.semilla + 5, 4, MW / 24) * 0.98;
+      this.fondo[i] = -0.86 + T.fondo + fbm(x / 24, y / 24, this.semilla + 5, 4, MW / 24) * 0.98;
       this.rugoso[i] = fbm(x / 16, y / 16, this.semilla + 99, 4, MW / 16);
     }
     this.alt = new Float32Array(NC); this.bio = new Uint8Array(NC); this.tem = new Float32Array(NC);
     this.pBio = new Uint8Array(NP); this.pTem = new Float32Array(NP); this.pAgua = new Float32Array(NP); this.pAlt = new Float32Array(NP);
     this.version = 0;
   }
-  datos() { return { cratones: this.cratones, calientes: this.calientes, marcas: this.marcas }; }
+  datos() { return { tipo: this.tipo, cratones: this.cratones, calientes: this.calientes, marcas: this.marcas }; }
 
   #relieveLocal(c) {
     const m = new Float32Array(LC * LC), k = c.R * 1.45;
