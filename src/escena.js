@@ -27,6 +27,10 @@ class Sprites {
   #suelta() { const v = [...this.m].sort((a, b) => a[1].u - b[1].u).slice(0, this.m.size >> 1); for (const [k, i] of v) { this.n -= i.q.filter(Boolean).length * (i.g ? 4 : 1); this.m.delete(k); } }
 }
 
+// Sombra de bordes suaves, dibujada una sola vez
+let sombra = null;
+const SOMBRA = () => { if (sombra) return sombra; sombra = document.createElement('canvas'); sombra.width = sombra.height = 64; const x = sombra.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(8,16,14,1)'); g.addColorStop(0.45, 'rgba(8,16,14,.62)'); g.addColorStop(1, 'rgba(8,16,14,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return sombra; };
+
 export class Escena {
   constructor(cv, suelo) {
     try { if (suelo && !/[?&]plano/.test(location.search)) this.rel = new Relieve(suelo); } catch (e) { console.warn('Terreno sencillo:', e.message); }
@@ -163,7 +167,7 @@ export class Escena {
     const { c } = this, [x, y] = this.aPant(a.x, a.y), s = a.s, r = this.radio(s) * a.cre * (a.mordido ? 1 - (a.mordido = Math.max(0, a.mordido - 0.02)) * 0.18 : 1); if (x < -r * 2 || x > this.w + r * 2 || y < -r * 2 || y > this.h + r * 2) return;
     const F = this.foco && this.sigue, tapa = F && F !== a && Math.hypot(dx0(a.x - F.x), a.y - F.y) * this.cam.z < (r + this.radio(F.s)) * 0.85 ? 0.12 : 1; a.vis = (a.vis ?? 1) + (tapa - (a.vis ?? 1)) * 0.08; const op = a.op * a.vis;
     const im = this.sp.pide(s, Math.floor(a.f * FR) % FR, r * 2.5 * this.d); if (!im) return; const agua = BIOMAS[this.v.mundo.bio[(a.y | 0) * MW + (a.x | 0)]].agua, vuela = REGLAS[s.forma].v, mic = MICRO.has(s.forma);
-    if (!mic && agua < 1) { c.globalAlpha = 0.24 * op; c.fillStyle = '#0c1410'; c.beginPath(); c.ellipse(x, y + r * (vuela ? 1.35 : 0.76), r * (vuela ? 0.45 : 0.72), r * 0.17, 0, 0, TAU); c.fill(); }
+    if (!mic && agua < 1) { const sw = r * (vuela ? 0.62 : 0.98), sh = r * 0.27; c.globalAlpha = (vuela ? 0.34 : 0.5) * op; c.drawImage(SOMBRA(), x - sw, y + r * (vuela ? 1.35 : 0.76) - sh, sw * 2, sh * 2); }
     c.globalAlpha = op * (agua === 1 && !mic && s.nivel > 2 ? 0.94 : 1); c.save(); c.translate(x, y + (vuela ? Math.sin(this.t * 2 + a.vida) * 3 - r * 0.4 : 0)); const est = a.parte ? 1 + Math.sin(a.parte * Math.PI) * 0.3 : a.come ? 1 + Math.sin(a.come * 16) * 0.06 : 1; if (mic) c.rotate(a.a + (a.mira < 0 ? 0 : 0)); else if (!a.fija) c.scale(a.mira || 0.01, 1); c.scale(est, 2 - est); c.drawImage(im, -r * 1.25, -r * 1.25, r * 2.5, r * 2.5); c.restore(); c.globalAlpha = 1;
     if (a === this.marca) { c.strokeStyle = '#e8ff9a'; c.lineWidth = 2; c.setLineDash([6, 5]); c.lineDashOffset = -this.t * 12; c.beginPath(); c.arc(x, y, r * 1.35, 0, TAU); c.stroke(); c.setLineDash([]); }
   }

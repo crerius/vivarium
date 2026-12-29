@@ -38,5 +38,5 @@ export function cuadro(s, f, esc = 1) {
 const fotos = new WeakMap();
 export function retratar(cv, s, px, f = 1) {
   const d = Math.min(3, window.devicePixelRatio || 1), n = Math.round(px * d); let q = fotos.get(s); if (!q) fotos.set(s, q = []); const im = q[f] || (q[f] = cuadro(s, f)); if (!im) { if (!cv._esp) { cv._esp = 1; const va = () => { cv._esp = 0; retratar(cv, s, px, f); }; setTimeout(va, 60); } return; }
-  if (cv.width !== n) cv.width = cv.height = n; else cv.getContext('2d').clearRect(0, 0, n, n); const c = cv.getContext('2d'), m = modeloDe(s), [w, h, x, y] = m?.c || [LADO, LADO, 0, 0], l = Math.min(LADO, Math.max(w, h) + 14), cx = Math.max(l / 2, Math.min(LADO - l / 2, x + w / 2)), cy = Math.max(l / 2, Math.min(LADO - l / 2, y + h / 2)); c.imageSmoothingQuality = 'high'; c.drawImage(im, cx - l / 2, cy - l / 2, l, l, 0, 0, n, n);
+  if (cv.width !== n || cv.height !== n) cv.width = cv.height = n; else cv.getContext('2d').clearRect(0, 0, n, n); const c = cv.getContext('2d'), m = modeloDe(s), [w, h, x, y] = m?.c || [LADO, LADO, 0, 0], l = Math.min(LADO, Math.max(w, h) + 14), cx = Math.max(l / 2, Math.min(LADO - l / 2, x + w / 2)), cy = Math.max(l / 2, Math.min(LADO - l / 2, y + h / 2)); c.imageSmoothingQuality = 'high'; c.drawImage(im, cx - l / 2, cy - l / 2, l, l, 0, 0, n, n);
 }
