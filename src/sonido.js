@@ -24,6 +24,8 @@ export class Sonido {
       ['ui-nace', 'ui-muere', 'ui-abre', 'vz-caza', 'vz-chapoteo', 'vz-microbio'].forEach((n) => this.#carga(n)); if (x.state === 'suspended') x.resume();
     } catch (e) { console.warn('Sin sonido:', e.message); this.x = null; }
   }
+  turnoP = 0; // descarta presentaciones que se cancelan mientras cargan
+  tieneVoz(s) { return s.base >= 0 && !!SONIDOS['es-' + s.base]; }
   get activo() { return !!this.x && !this.dormido && !document.hidden; }
   volumen() { const a = this.aj; if (!this.x) return; const t = this.x.currentTime; this.gEf.gain.setTargetAtTime(a.efectos ** 1.5, t, 0.05); this.gAm.gain.setTargetAtTime(a.efectos ** 1.5 * 0.7, t, 0.2); this.gNa.gain.setTargetAtTime(a.voz ** 1.5 * 1.25, t, 0.05); }
   pausa(si) { this.dormido = si; if (!this.x) return; if (si) { this.x.suspend(); for (const p of Object.values(this.pistas)) p.el.forEach((e) => e.pause()); } else { this.x.resume(); for (const p of Object.values(this.pistas)) if (p.v > 0) p.el[p.i].play().catch(() => {}); } }
@@ -33,14 +35,25 @@ export class Sonido {
   async toca(n, { v = 1, ton = 1, pan = 0, en = 0, bus } = {}) {
     if (!this.activo || (this.voces > 14 && !bus)) return null; const t0 = this.x.currentTime, b = await this.#carga(n); if (!b || !this.activo) return null; const x = this.x, s = x.createBufferSource(), g = x.createGain(); s.buffer = b; s.playbackRate.value = ton; g.gain.value = v; s.connect(g);
     if (pan && x.createStereoPanner) { const p = x.createStereoPanner(); p.pan.value = lim(pan, -0.8, 0.8); g.connect(p); p.connect(bus || this.gEf); } else g.connect(bus || this.gEf);
-    this.voces++; s.onended = () => { this.voces--; g.disconnect(); }; s.start(Math.max(x.currentTime, t0 + en)); return b.duration / ton;
+    this.voces++; s.onended = () => { this.voces--; g.disconnect(); }; s.start(Math.max(x.currentTime, t0 + en)); if (bus) this.nar = { s, g }; return b.duration / ton;
   }
   // Toque de interfaz sintetizado: una gota breve
   tic(f = 620, v = 0.1) { if (!this.activo) return; const x = this.x, t = x.currentTime, o = x.createOscillator(), g = x.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 1.55, t + 0.05); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09); o.connect(g); g.connect(this.gEf); o.start(t); o.stop(t + 0.1); }
   // Deja pasar un sonido como mucho cada `s` segundos
   #turno(k, s) { const t = performance.now() / 1000; if (t - (this.ult[k] ?? -99) < s) return false; this.ult[k] = t; return true; }
   async narra(n, en = 0) {
-    const t = performance.now() / 1000; if (!this.activo || !this.aj.voz || !SONIDOS['na-' + n] || t < this.tNar) return; this.tNar = t + en + 6; const d = await this.toca('na-' + n, { en, bus: this.gNa }); if (d) { this.tNar = t + en + d + 1; this.calla = t + en + d + 0.4; this.callaDe = t + en - 0.3; }
+    const t = performance.now() / 1000; if (!this.activo || !this.aj.voz || !SONIDOS['na-' + n] || (t < this.tNar && !this.libre)) return; this.callar(); this.libre = false; this.tNar = t + en + 6; const d = await this.toca('na-' + n, { en, bus: this.gNa }); if (d) { this.tNar = t + en + d + 1; this.calla = t + en + d + 0.4; this.callaDe = t + en - 0.3; }
+  }
+  // El narrador presenta una especie de la colección. Devuelve lo que dura, o 0 si no puede
+  async presenta(base, pedida) {
+    const n = 'es-' + base, t = performance.now() / 1000; if (!this.activo || !this.aj.voz || !SONIDOS[n]) return 0; if (this.nar && t < this.calla) { if (!this.libre && !pedida) return 0; this.libre = true; } this.callar(); const yo = ++this.turnoP; await this.#carga(n); if (yo !== this.turnoP) return 0; const d = await this.toca(n, { bus: this.gNa }); this.buf.delete(n); if (!d) return 0; this.libre = true; this.tNar = t + d + 1; this.calla = t + d + 0.3; this.callaDe = t - 0.1; return d;
+  }
+  // Interrumpe solo las presentaciones de especies, no los sucesos importantes
+  callar() { this.turnoP++; if (!this.nar || !this.libre) return; const { s, g } = this.nar, t = this.x.currentTime; g.gain.setTargetAtTime(0, t, 0.06); s.stop(t + 0.3); this.nar = null; this.libre = false; this.calla = this.tNar = 0; }
+  // Lluvia sintetizada: ruido filtrado que sigue la intensidad del aguacero
+  #lluvia(q) {
+    if (!this.lluv) { if (q < 0.02) return; const x = this.x, n = x.sampleRate * 3, b = x.createBuffer(2, n, x.sampleRate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (0.55 + (Math.random() < 0.0009 ? 3 : 0)); } const s = x.createBufferSource(), h = x.createBiquadFilter(), l = x.createBiquadFilter(), g = x.createGain(); s.buffer = b; s.loop = true; h.type = 'highpass'; h.frequency.value = 500; l.type = 'lowpass'; l.frequency.value = 5200; g.gain.value = 0; s.connect(h); h.connect(l); l.connect(g); g.connect(this.gAm); s.start(); this.lluv = g; }
+    this.lluv.gain.setTargetAtTime(q * 0.16, this.x.currentTime, 0.8);
   }
   evento(e, C) { const k = e.tipo; if (e.natural && !this.#turno('natural', 7)) return; this.tCrisis = C.don ? this.tCrisis : performance.now() / 1000 + 16; this.toca('ev-' + k, { v: C.don ? 0.8 : e.natural ? 0.75 : 1, en: k === 'meteorito' ? 1.05 : 0 }); if (k === 'meteorito') this.toca('ev-panspermia', { v: 0.5, ton: 0.8 }); this.narra(k, k === 'meteorito' ? 3.4 : 2.2); }
   nace(raro) { if (this.#turno('nace', raro ? 0.5 : 2.6)) this.toca('ui-nace', { v: raro ? 0.6 : 0.24, ton: 0.9 + Math.random() * 0.35 }); }
@@ -71,7 +84,7 @@ export class Sonido {
   cuadro(dt, esc, v) {
     if (!this.activo) return; const t = performance.now() / 1000, hablando = t < this.calla && t > this.callaDe; this.bajo += ((hablando ? 0.38 : 1) - this.bajo) * Math.min(1, dt * 3); this.cerca = lim((esc.cam.z / esc.zmin - 1) / 2.4);
     this.crisis = v.eventos.some((e) => !['floracion', 'mutagenos', 'panspermia'].includes(e.tipo)) || t < this.tCrisis || (!v.sp.length && v.t > 0); this.#musica(dt, v.era, this.crisis);
-    if ((this.tAmb -= dt) < 0) { this.tAmb = 0.5; this.#ambiente(esc, v); }
+    if ((this.tAmb -= dt) < 0) { this.tAmb = 0.5; this.#ambiente(esc, v); this.#lluvia(esc.agua || 0); }
     if ((this.tVoz -= dt) < 0) { this.tVoz = 2.2 + Math.random() * 5; if (this.cerca > 0.2) { const l = esc.ag.filter((a) => !a.muere && VOZ[a.s.forma]); if (l.length) { for (let i = 0; i < 6; i++) { const a = l[(Math.random() * l.length) | 0], [x, y] = esc.aPant(a.x, a.y); if (x < 0 || x > esc.w || y < 0 || y > esc.h) continue; this.voz(a.s, { v: 0.34 * this.cerca, pan: (x / esc.w) * 2 - 1 }); break; } } else if (Math.random() < 0.4 && esc.ag.some((a) => MICRO.has(a.s.forma))) this.toca('vz-microbio', { v: 0.2 * this.cerca, ton: 0.8 + Math.random() * 0.8 }); } }
   }
 }

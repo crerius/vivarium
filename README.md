@@ -7,6 +7,9 @@ Juego de observación de la evolución. Empieza con veinte microbios en un plane
 - **9 cataclismos y 3 dones** que puedes lanzar, además de los desastres naturales.
 - **Sonido**: música que cambia con las eras y los cataclismos, ambiente de cada ecosistema según lo que muestra la cámara, voces de los animales y un narrador en español.
 - **Modo documental** (la cámara elige qué mirar), **30 metas** que se conservan entre planetas y un resumen de quién cayó y quién resistió tras cada cataclismo.
+- **Un narrador que presenta las 100 especies**: en el modo documental y con el botón «Escuchar» de cada ficha.
+- **Vida de cerca**: día y noche, seres luminosos, animales que duermen, grupos, lluvia y nieve según el ecosistema.
+- **6 tipos de planeta** para empezar, especies favoritas con nombre propio y fotos para compartir.
 - Funciona sin internet, guarda solo y, si quieres, el tiempo sigue pasando mientras no estás.
 
 ## Cómo funciona la simulación
@@ -53,6 +56,12 @@ Los audios de `src/sonidos/` se generaron con ElevenLabs. Para cambiarlos, pon l
 
 ```bash
 python3 herramientas/audio.py carpeta-con-mp3 src/sonidos
+```
+
+Las voces de las especies (`es-0` a `es-99`, el número es su posición en el catálogo) se graban de diez en diez y se separan solas por los silencios. `textos.json` es la lista con el nombre y la descripción de cada una:
+
+```bash
+python3 herramientas/partir_voz.py textos.json carpeta-wav 0:bloque0.mp3 10:bloque1.mp3
 ```
 
 `android/vivarium.keystore` firma la APK para que las actualizaciones se instalen sobre la versión anterior. Su contraseña está en el script: sirve para uso personal. Para publicar en Google Play, crea una clave nueva y no la subas al repositorio.

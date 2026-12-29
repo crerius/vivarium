@@ -142,7 +142,7 @@ export class Escena {
   }
 
   cuadro(ahora, dt) {
-    const { c, d, v } = this, k = this.cam; this.t += dt; this.#terreno(ahora); this.sp.cupo = 3; this.sp.cupoN = 5; this.#horas(dt);
+    const { c, d, v } = this, k = this.cam; this.t += dt; this.#terreno(ahora); this.sp.cupo = 3; this.sp.cupoN = 5; this.#horas(dt); this.#tiempo(dt);
     if (this.sigue) { if (this.sigue.muere || !this.ag.includes(this.sigue)) { const s = this.sigue.s; this.sigue = null; if (s.pop) this.seguir(s); } else { const q = Math.min(1, dt * 3); k.x += dx0(this.sigue.x - k.x) * q; k.y += (this.sigue.y + (this.margen.abajo / 2) / k.z - k.y) * q; if (this.dest) { k.z += (this.dest.z - k.z) * q; if (Math.abs(this.dest.z - k.z) < 0.1) this.dest = null; } this.#acotar(); } }
     else if (this.dest) { const q = Math.min(1, dt * 3.2), D = this.dest; k.z += (D.z - k.z) * q; k.x += dx0(D.x - k.x) * q; k.y += (D.y + (this.margen.abajo / 2) / k.z - k.y) * q; const an = k.y; this.#acotar(); if (Math.abs(D.z - k.z) < 0.05 && Math.abs(dx0(D.x - k.x)) < 0.1) this.dest = null; }
     if (ahora - this.tPob > 260) { this.tPob = ahora; this.#poblar(); } this.#vivir(dt);
@@ -154,6 +154,7 @@ export class Escena {
     this.#adornar(); this.#nublar(0, true); if (this.sel) this.#territorio(ahora);
     this.ag.sort((a, b) => a.y - b.y); const micro = [], rest = []; for (const a of this.ag) (MICRO.has(a.s.forma) ? micro : rest).push(a); for (const a of micro) this.#pinta(a); const pro = this.foco && this.sigue; for (const a of rest) if (a !== pro) this.#pinta(a); if (pro) this.#pinta(pro); this.#anochecer(gl);
     this.#nublar(dt); this.#efectos(dt); this.#clima(); c.setTransform(d, 0, 0, d, 0, 0);
+    if (this.agua > 0.02 || this.copos > 0.02) this.#caer(d);
     if (this.destello) { const f = this.destello; f.t += dt; const a = Math.max(0, 1 - f.t / f.d) * f.m; c.fillStyle = `rgba(${f.c},${a})`; c.fillRect(0, 0, this.w, this.h); if (f.t > f.d) this.destello = null; }
   }
   #adornar() {
@@ -178,6 +179,22 @@ export class Escena {
   #horas(dt) {
     this.hora = (this.hora + dt / DIA) % 1; const h = this.hora, cerca = this.diaNoche && !this.sel ? suav(this.cam.z / this.zmin, 1.5, 2.6) : 0, q = Math.min(1, dt * 1.5), noche = suav(h, 0.56, 0.64) * (1 - suav(h, 0.9, 0.97)) * cerca, ocaso = Math.max(suav(h, 0.47, 0.56) * (1 - suav(h, 0.58, 0.64)), suav(h, 0.91, 0.95) * (1 - suav(h, 0.96, 1))) * cerca;
     this.luz.noche += (noche - this.luz.noche) * q; this.luz.ocaso += (ocaso - this.luz.ocaso) * q; this.noche = this.luz.noche;
+  }
+  // Aguaceros y nevadas pasajeras según el ecosistema que hay bajo la cámara
+  #tiempo(dt) {
+    this.tLluvia = (this.tLluvia ?? az(25, 60)) - dt; if (this.tLluvia < 0) { this.llueve = !this.llueve; this.tLluvia = this.llueve ? az(18, 34) : az(50, 120); }
+    const k = this.cam, cerca = suav(k.z / this.zmin, 1.7, 2.8), b = BIOMAS[this.v.mundo.bio[Math.min(MH - 1, Math.max(0, k.y | 0)) * MW + (mod(k.x, MW) | 0)]].id, q = Math.min(1, dt * 0.5);
+    const a = this.llueve ? { selva: 1, pantano: 0.9, bosque: 0.8, pradera: 0.6, costa: 0.6, mar: 0.5 }[b] || 0 : 0, n = this.llueve ? { hielo: 1, tundra: 0.9, montana: 0.7 }[b] || 0 : 0; this.agua = (this.agua || 0) + (a * cerca - (this.agua || 0)) * q; this.copos = (this.copos || 0) + (n * cerca - (this.copos || 0)) * q;
+  }
+  #caer(d) {
+    const { c, w, h, t } = this, A = this.agua, N = this.copos; c.setTransform(d, 0, 0, d, 0, 0);
+    if (A > 0.02) {
+      c.fillStyle = `rgba(22,38,56,${0.2 * A})`; c.fillRect(0, 0, w, h); c.strokeStyle = '#d4e6f2'; c.lineWidth = 1.3; c.globalAlpha = 0.5 * A; c.beginPath(); const n = Math.round(120 * A);
+      for (let i = 0; i < n; i++) { const r = (Math.sin(i * 91.3) * 9999) % 1, u = Math.abs(r), l = 11 + u * 13, x = mod(u * 7919 + i * 37 - t * 120, w + 40) - 20, y = mod(i * 61.7 + t * (720 + u * 260), h + 40) - 20; c.moveTo(x, y); c.lineTo(x - 2.6, y + l); } c.stroke();
+      // Salpicaduras donde caen las gotas
+      c.globalAlpha = 0.3 * A; c.beginPath(); for (let i = 0; i < 26 * A; i++) { const f = t * 1.9 + i * 0.377, u = Math.abs(Math.sin((Math.floor(f) * 13 + i * 71.7)) * 9999) % 1, e = Math.abs(Math.sin((Math.floor(f) * 29 + i * 17.3)) * 7777) % 1, q = f % 1, R = 1 + q * 7; c.moveTo(u * w + R, e * h); c.ellipse(u * w, e * h, R, R * 0.5, 0, 0, TAU); } c.stroke();
+    }
+    if (N > 0.02) { c.fillStyle = `rgba(70,92,124,${0.26 * N})`; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.globalAlpha = 0.8 * N; c.beginPath(); for (let i = 0; i < 70 * N; i++) { const u = Math.abs(Math.sin(i * 78.2) * 999) % 1, x = mod(u * 3131 + i * 97 + Math.sin(t * 0.8 + i) * 16 + t * 9, w), y = mod(i * 53.7 + t * (28 + u * 40), h), r = 1 + u * 2; c.moveTo(x + r, y); c.arc(x, y, r, 0, TAU); } c.fill(); } c.globalAlpha = 1;
   }
   #anochecer(gl) {
     const { c } = this, { noche: N, ocaso: O } = this.luz, k = this.cam; if (N < 0.01 && O < 0.01) return;

@@ -7,7 +7,7 @@ import numpy as np
 SR = 48000
 # prefijo: (volumen objetivo en dB, canales, kbps, recorta silencio)
 TIPOS = {'amb': (-24, 2, 56, False), 'ev': (-15, 2, 64, True), 'ui': (-19, 1, 56, True),
-         'vz': (-20, 1, 48, True), 'na': (-17, 1, 40, True), 'mus': (-19, 2, 72, False)}
+         'vz': (-20, 1, 48, True), 'na': (-17, 1, 40, True), 'es': (-17, 1, 26, True), 'mus': (-19, 2, 72, False)}
 
 
 def lee(f, filtro):
@@ -27,9 +27,9 @@ def limita(x, techo=.89):
 
 def main(origen, destino):
     os.makedirs(destino, exist_ok=True); total = 0
-    for f in sorted(glob.glob(origen + '/*.mp3')):
+    for f in sorted(glob.glob(origen + '/*.mp3') + glob.glob(origen + '/*.wav')):
         n = os.path.basename(f)[:-4]; obj, can, kbps, corta = TIPOS[n.split('-')[0]]
-        x = lee(f, 'highpass=f=%d' % (70 if n[:2] in ('na', 'vz', 'ui') else 32))
+        x = lee(f, 'highpass=f=%d' % (70 if n[:2] in ('na', 'es', 'vz', 'ui') else 32))
         if corta:
             m = np.abs(x).max(1); hay = np.where(m > m.max() * .012)[0]; x = x[max(0, hay[0] - 240):hay[-1] + int(.05 * SR)]
             c = min(len(x) // 3, int((.9 if n[:2] == 'ev' else .06) * SR)); x[-c:] *= np.linspace(1, 0, c)[:, None] ** 1.5; x[:96] *= np.linspace(0, 1, 96)[:, None]

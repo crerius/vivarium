@@ -51,3 +51,7 @@ test('cada tipo de planeta se crea, se distingue y se conserva al guardar', asyn
 test('una favorita y su nombre propio sobreviven al guardado', () => {
   const v = new Vida(5); for (let i = 0; i < 20; i++) v.paso(0.8); const s = v.sp[0]; s.fav = true; s.favT = v.t; s.nombre = 'Lola'; const c = new Vida(5, JSON.parse(JSON.stringify(v.guardar()))).todas.get(s.id); assert.equal(c.nombre, 'Lola'); assert.equal(c.fav, true); assert.equal(c.favT, s.favT);
 });
+
+test('el narrador tiene grabada cada una de las 100 especies', () => {
+  const faltan = []; for (let i = 0; i < 100; i++) if (!sonidos.has('es-' + i)) faltan.push(i); assert.deepEqual(faltan, []);
+});
